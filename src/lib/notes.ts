@@ -4,7 +4,7 @@ import { parse, stringify } from "yaml";
 
 export type TreeNode =
   | { kind: "folder"; name: string; path: string; children: TreeNode[] }
-  | { kind: "note"; name: string; path: string; labels: string[]; mtime: number };
+  | { kind: "note"; name: string; path: string; labels: string[]; pinned: boolean; mtime: number };
 
 // Modified time in ms, or null when the file can't be read (deleted, moved, ...).
 export async function mtimeOf(path: string): Promise<number | null> {
@@ -28,12 +28,15 @@ export async function listTree(dir: string): Promise<TreeNode[]> {
       nodes.push({ kind: "folder", name: e.name, path, children: await listTree(path) });
     } else if (e.isFile && e.name.toLowerCase().endsWith(".md")) {
       let labels: string[] = [];
+      let pinned = false;
       try {
-        labels = labelsOf((await readNote(path)).frontmatter);
+        const fm = (await readNote(path)).frontmatter;
+        labels = labelsOf(fm);
+        pinned = fm.pinned === true;
       } catch {
         // unreadable note: list it without labels
       }
-      nodes.push({ kind: "note", name: e.name.replace(/\.md$/i, ""), path, labels, mtime: (await mtimeOf(path)) ?? 0 });
+      nodes.push({ kind: "note", name: e.name.replace(/\.md$/i, ""), path, labels, pinned, mtime: (await mtimeOf(path)) ?? 0 });
     }
   }
   return nodes.sort((a, b) =>

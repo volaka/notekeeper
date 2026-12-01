@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
@@ -11,6 +11,10 @@ import { labelsOf, mtimeOf, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
 import { noteDirOf, saveImage } from "./lib/assets";
 import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
+import { isNoteHref, noteLinks } from "./lib/links";
+import { exportHtml } from "./lib/export";
+import { noteBaseOf } from "./lib/assets";
+import type { NoteNode } from "./lib/labels";
 
 const SAVE_DELAY_MS = 800;
 const POLL_MS = 2000;
@@ -19,6 +23,7 @@ type Props = {
   path: string;
   note: Note;
   allLabels: string[];
+  notes: NoteNode[]; // all notes, for the "link to a note" suggestions
   // App calls this (through the ref) before renaming/moving/deleting, so no save lands on a stale path
   flushRef: MutableRefObject<(() => Promise<void>) | null>;
   // > 0 while the app itself is renaming/moving/deleting files: disk checks must not react to that
@@ -26,6 +31,8 @@ type Props = {
   onLabelsChanged: () => void;
   onExternalChange: () => void; // file changed on disk and there is nothing unsaved: reload it
   onGone: () => void; // file disappeared
+  onOpenNoteLink: (href: string) => void; // ⌘-click on a link to another note
+  onInfo: (message: string) => void;
   onError: (message: string) => void;
 };
 
@@ -147,7 +154,9 @@ export default function Editor(props: Props) {
           if (!a) return false;
           event.preventDefault(); // never navigate the app window
           const href = a.getAttribute("href");
-          if (href && (event.metaKey || event.ctrlKey)) {
+          if (href && (event.metaKey || event.ctrlKey) && isNoteHref(href)) {
+            cb.current.onOpenNoteLink(href);
+          } else if (href && (event.metaKey || event.ctrlKey)) {
             openUrl(href).catch((e) => cb.current.onError(`Could not open the link: ${e}`));
           }
           return false;
@@ -235,11 +244,34 @@ export default function Editor(props: Props) {
     scheduleSave();
   }
 
+  const words = useEditorState({
+    editor,
+    selector: ({ editor: e }) => {
+      const text = e?.getText().trim() ?? "";
+      return text ? text.split(/\s+/).length : 0;
+    },
+  });
+
+  async function onExportHtml() {
+    try {
+      const out = await exportHtml(editor!, noteDirOf(path), noteBaseOf(path));
+      if (out) cb.current.onInfo(`Exported to ${out}`);
+    } catch (e) {
+      cb.current.onError(`Could not export: ${e}`);
+    }
+  }
+
   if (!editor) return null;
 
   return (
     <div className="editor">
-      <Toolbar editor={editor} onPickImage={() => fileInput.current?.click()} />
+      <Toolbar
+        editor={editor}
+        onPickImage={() => fileInput.current?.click()}
+        noteLinks={noteLinks(props.notes, noteDirOf(path))}
+        onExportHtml={() => void onExportHtml()}
+        onPrint={() => window.print()}
+      />
       <input
         ref={fileInput}
         type="file"
@@ -283,7 +315,7 @@ export default function Editor(props: Props) {
         <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
       </div>
       <div className={"status " + status}>
-        {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Save failed"}
+        {words} {words === 1 ? "word" : "words"} · {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Save failed"}
       </div>
     </div>
   );

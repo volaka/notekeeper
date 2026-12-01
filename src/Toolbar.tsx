@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
+import { isNoteHref, type NoteLink } from "./lib/links";
 
 type Item = {
   label: string;
@@ -9,7 +10,19 @@ type Item = {
   run: () => void;
 };
 
-export default function Toolbar({ editor, onPickImage }: { editor: Editor; onPickImage: () => void }) {
+export default function Toolbar({
+  editor,
+  onPickImage,
+  noteLinks,
+  onExportHtml,
+  onPrint,
+}: {
+  editor: Editor;
+  onPickImage: () => void;
+  noteLinks: NoteLink[];
+  onExportHtml: () => void;
+  onPrint: () => void;
+}) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
 
@@ -29,7 +42,6 @@ export default function Toolbar({ editor, onPickImage }: { editor: Editor; onPic
       quote: e.isActive("blockquote"),
       codeBlock: e.isActive("codeBlock"),
       link: e.isActive("link"),
-      table: e.isActive("table"),
     }),
   });
 
@@ -51,7 +63,9 @@ export default function Toolbar({ editor, onPickImage }: { editor: Editor; onPic
       chain().extendMarkRange("link").unsetLink().run();
       return;
     }
-    const href = /^[a-z][a-z0-9+.-]*:/i.test(raw)
+    const href = isNoteHref(raw)
+      ? raw // link to another note
+      : /^[a-z][a-z0-9+.-]*:/i.test(raw)
       ? raw
       : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)
         ? `mailto:${raw}`
@@ -89,17 +103,11 @@ export default function Toolbar({ editor, onPickImage }: { editor: Editor; onPic
       { label: "▦", title: "Insert table", run: () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
       { label: "🖼", title: "Insert image", run: onPickImage },
     ],
+    [
+      { label: "HTML", title: "Export this note as an HTML file", run: onExportHtml },
+      { label: "PDF", title: "Print / save as PDF", run: onPrint },
+    ],
   ];
-
-  if (s.table) {
-    groups.push([
-      { label: "+Row", title: "Add row below", run: () => chain().addRowAfter().run() },
-      { label: "+Col", title: "Add column right", run: () => chain().addColumnAfter().run() },
-      { label: "−Row", title: "Delete row", run: () => chain().deleteRow().run() },
-      { label: "−Col", title: "Delete column", run: () => chain().deleteColumn().run() },
-      { label: "✕ Table", title: "Delete table", run: () => chain().deleteTable().run() },
-    ]);
-  }
 
   return (
     <>
@@ -124,8 +132,9 @@ export default function Toolbar({ editor, onPickImage }: { editor: Editor; onPic
         <div className="linkrow">
           <input
             autoFocus
+            list="note-links"
             value={linkValue}
-            placeholder="https://… (empty removes the link)"
+            placeholder="https://… or pick a note (empty removes the link)"
             onChange={(e) => setLinkValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") applyLink();
@@ -135,6 +144,11 @@ export default function Toolbar({ editor, onPickImage }: { editor: Editor; onPic
               }
             }}
           />
+          <datalist id="note-links">
+            {noteLinks.map((n) => (
+              <option key={n.href} value={n.href} label={n.name} />
+            ))}
+          </datalist>
           <button onClick={applyLink}>Apply</button>
         </div>
       )}

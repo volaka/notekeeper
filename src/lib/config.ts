@@ -2,7 +2,8 @@ import { homeDir, join } from "@tauri-apps/api/path";
 import { exists, mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 
 export type SortMode = "name" | "modified";
-export type Config = { notesPath: string; lastNote?: string; sort?: SortMode };
+export type Theme = "dark" | "light";
+export type Config = { notesPath: string; lastNote?: string; sort?: SortMode; theme?: Theme };
 
 // ~/.config/notekeeper/config.json
 async function configPaths() {
@@ -20,6 +21,7 @@ export async function loadConfig(): Promise<Config | null> {
       notesPath: cfg.notesPath,
       lastNote: typeof cfg.lastNote === "string" ? cfg.lastNote : undefined,
       sort: cfg.sort === "modified" ? "modified" : "name",
+      theme: cfg.theme === "light" ? "light" : "dark",
     };
   } catch {
     return null;

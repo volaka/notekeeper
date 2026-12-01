@@ -201,3 +201,30 @@ body { background: var(--bg); color: var(--text); }
 .tc-menu button:hover { background: var(--indigo); color: #fff; }
 .tc-menu button.danger { color: #e07a7a; }
 .tc-menu button.danger:hover { background: #b04a4a; color: #fff; }
+
+/* ---- light theme ---- */
+:root[data-theme="light"] {
+  --bg: #f7f7f4;
+  --panel: #ecece8;
+  --panel-2: #e1e1dc;
+  --border: #d3d3cc;
+  --text: #212328;
+  --muted: #6a6e75;
+  --indigo: #5a61d4;
+  --olive: #62762f;
+  color-scheme: light;
+}
+:root[data-theme="light"] .toast { background: #f6dede; color: #7a2e2e; border-color: #e3b5b5; }
+:root[data-theme="light"] .toast.info { background: #e8efdb; color: #44552a; border-color: #c4d3a6; }
+:root[data-theme="light"] .banner { background: #f4ead0; color: #6b5a1f; border-color: #e1d1a0; }
+:root[data-theme="light"] .ctx, :root[data-theme="light"] .tc-menu { box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
+
+.pinned-section { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
+
+/* ---- print / save as PDF: only the note ---- */
+@media print {
+  html, body, #root { height: auto; overflow: visible; background: #fff; color: #000; }
+  .sidebar, .toolbar, .linkrow, .labelbar, .banner, .status, .toast, .tc-root { display: none !important; }
+  .app, .main, .editor, .editor-content { display: block; height: auto; overflow: visible; }
+  .tiptap { max-width: none; padding: 0; color: #000; }
+}

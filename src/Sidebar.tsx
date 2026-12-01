@@ -25,6 +25,9 @@ type Props = {
   onOpenTrash: () => void;
   sort: SortMode;
   onSortChange: (mode: SortMode) => void;
+  onTogglePin: (node: Extract<TreeNode, { kind: "note" }>) => void;
+  theme: "dark" | "light";
+  onToggleTheme: () => void;
 };
 
 function RenameInput({ initial, onCommit, onCancel }: { initial: string; onCommit: (v: string) => void; onCancel: () => void }) {
@@ -180,6 +183,7 @@ export default function Sidebar(p: Props) {
     [p.tree, labelFilter, p.sort]
   );
   const shownTree = useMemo(() => sortTree(p.tree, p.sort), [p.tree, p.sort]);
+  const pinned = useMemo(() => sortNotes(flattenNotes(p.tree).filter((n) => n.pinned), "name"), [p.tree]);
 
   // Cmd/Ctrl+K or +F jumps to the search box
   const searchInput = useRef<HTMLInputElement>(null);
@@ -263,6 +267,7 @@ export default function Sidebar(p: Props) {
       ];
     }
     const common: MenuItem[] = [
+      ...(node.kind === "note" ? [{ label: node.pinned ? "Unpin" : "Pin to top", onClick: () => p.onTogglePin(node) }] : []),
       { label: "Rename", onClick: () => p.onRenameStart(node.path) },
       { label: "Move to…", onClick: () => setMoving(node) },
       { label: "Delete", danger: true, onClick: () => p.onDelete(node) },
@@ -357,6 +362,21 @@ export default function Sidebar(p: Props) {
           </>
         ) : (
           <>
+            {pinned.length > 0 && (
+              <div className="pinned-section">
+                <div className="section-title">Pinned</div>
+                {pinned.map((n) => (
+                  <div
+                    key={n.path}
+                    className={"tree-item note" + (p.selected === n.path ? " selected" : "")}
+                    onClick={() => p.selected !== n.path && p.onSelect(n.path)}
+                    onContextMenu={(e) => openMenu(e, n)}
+                  >
+                    <span className="name">📌 {n.name}</span>
+                  </div>
+                ))}
+              </div>
+            )}
             {p.tree.length === 0 && <div className="empty">Nothing here yet. Use ＋ Note or ＋ Folder.</div>}
             {shownTree.map((n) => (
               <NodeView key={n.path} node={n} p={p} dnd={dnd} onMenu={openMenu} />
@@ -376,6 +396,7 @@ export default function Sidebar(p: Props) {
 
       <div className="sidebar-foot">
         <button className="link" onClick={p.onOpenTrash}>Trash</button>
+        <button className="link" onClick={p.onToggleTheme}>{p.theme === "dark" ? "Light" : "Dark"} theme</button>
         <button className="link" onClick={p.onChangeFolder}>Change folder</button>
       </div>
 

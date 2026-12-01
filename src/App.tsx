@@ -7,10 +7,11 @@ import Editor from "./Editor";
 import Sidebar from "./Sidebar";
 import TrashDialog from "./TrashDialog";
 import Welcome from "./Welcome";
-import { loadConfig, saveConfig, type Config, type SortMode } from "./lib/config";
+import { loadConfig, saveConfig, type Config, type SortMode, type Theme } from "./lib/config";
 import { createFolder, isInside, moveEntry, renameEntry, trashEntry } from "./lib/fsops";
-import { collectLabels } from "./lib/labels";
-import { createNote, listTree, readNote, type Note, type TreeNode } from "./lib/notes";
+import { collectLabels, flattenNotes } from "./lib/labels";
+import { resolveNoteHref } from "./lib/links";
+import { createNote, listTree, readNote, writeNote, type Note, type TreeNode } from "./lib/notes";
 
 const parentOf = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
 
@@ -25,6 +26,7 @@ export default function App() {
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [sort, setSort] = useState<SortMode>("name");
   const [trashOpen, setTrashOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>("dark");
   const [toast, setToast] = useState<{ text: string; kind: "error" | "info" } | null>(null);
 
   const flushRef = useRef<(() => Promise<void>) | null>(null);
@@ -42,6 +44,11 @@ export default function App() {
 
   const refresh = useCallback(async (root: string) => setTree(await listTree(root)), []);
   const allLabels = useMemo(() => collectLabels(tree), [tree]);
+  const allNotes = useMemo(() => flattenNotes(tree), [tree]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   useEffect(() => {
     if (!toast) return;
@@ -68,6 +75,7 @@ export default function App() {
           if (await exists(cfg.notesPath)) {
             cfgRef.current = cfg;
             setSort(cfg.sort ?? "name");
+            setTheme(cfg.theme ?? "dark");
             setNotesPath(cfg.notesPath);
             await refresh(cfg.notesPath);
             if (cfg.lastNote && isInside(cfg.lastNote, cfg.notesPath) && (await exists(cfg.lastNote))) {
@@ -140,7 +148,7 @@ export default function App() {
       await flush();
       // Picking the folder is the user's grant: allow file access to it.
       await invoke("allow_notes_dir", { path: dir });
-      cfgRef.current = { notesPath: dir, sort };
+      cfgRef.current = { notesPath: dir, sort, theme };
       await saveConfig(cfgRef.current);
       setMessage(undefined);
       select(null);
@@ -223,6 +231,44 @@ export default function App() {
     void persist({ sort: mode });
   }
 
+  function onToggleTheme() {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    void persist({ theme: next });
+  }
+
+  // Pinned notes carry `pinned: true` in their frontmatter.
+  function onTogglePin(node: Extract<TreeNode, { kind: "note" }>) {
+    void attempt(async () => {
+      if (selectedRef.current === node.path) await flush();
+      const n = await readNote(node.path);
+      const fm = { ...n.frontmatter };
+      if (node.pinned) delete fm.pinned;
+      else fm.pinned = true;
+      await writeNote(node.path, { frontmatter: fm, body: n.body });
+      await refresh(notesPath!);
+      if (selectedRef.current === node.path) {
+        setNote(await readNote(node.path));
+        setVersion((v) => v + 1);
+      }
+    });
+  }
+
+  // ⌘-click on a link to another note
+  function onOpenNoteLink(href: string) {
+    const from = selectedRef.current;
+    if (!from || !notesPath) return;
+    void attempt(async () => {
+      const target = resolveNoteHref(parentOf(from), href, notesPath);
+      if (!target || !(await exists(target))) {
+        showError(`There is no note at “${decodeURI(href)}”.`);
+        return;
+      }
+      await flush();
+      await openNote(target);
+    });
+  }
+
   // The open note changed on disk and there was nothing unsaved (or the user chose the disk version).
   function reloadSelected() {
     const path = selectedRef.current;
@@ -278,6 +324,9 @@ export default function App() {
         onOpenTrash={() => setTrashOpen(true)}
         sort={sort}
         onSortChange={onSortChange}
+        onTogglePin={onTogglePin}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
       <main className="main">
         {selected && note ? (
@@ -286,11 +335,14 @@ export default function App() {
             path={selected}
             note={note}
             allLabels={allLabels}
+            notes={allNotes}
             flushRef={flushRef}
             busyRef={busyRef}
             onLabelsChanged={() => void refresh(notesPath).catch(() => {})}
             onExternalChange={reloadSelected}
             onGone={onGone}
+            onOpenNoteLink={onOpenNoteLink}
+            onInfo={showInfo}
             onError={showError}
           />
         ) : (
