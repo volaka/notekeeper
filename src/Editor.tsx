@@ -284,22 +284,17 @@ export default function Editor(props: Props) {
     if (!linkPop) return setPreview(null);
     const title = noteNameOfHref(linkPop.href);
     const fullPath = linkPop.abs ?? decodeURI(linkPop.href);
-    if (!linkPop.abs) return setPreview({ title, fullPath, text: null, missing: true });
-    setPreview({ title, fullPath, text: null, missing: false });
+    const dir = linkPop.abs ? noteDirOf(linkPop.abs) : "";
+    if (!linkPop.abs) return setPreview({ title, fullPath, dir, markdown: null, missing: true });
+    setPreview({ title, fullPath, dir, markdown: null, missing: false });
     let alive = true;
     readNote(linkPop.abs)
       .then((n) => {
         if (!alive) return;
-        const text = n.body
-          .replace(/!\[[^\]]*\]\([^)]*\)/g, "") // images
-          .replace(/^#{1,6}\s+/gm, "")
-          .replace(/(\*\*|__|`)/g, "")
-          .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-          .replace(/\n{3,}/g, "\n\n")
-          .trim();
-        setPreview({ title, fullPath, text: text.length > 500 ? text.slice(0, 500).trimEnd() + "…" : text, missing: false });
+        const md = n.body.trim();
+        setPreview({ title, fullPath, dir, markdown: md.length > 2500 ? md.slice(0, 2500) : md, missing: false });
       })
-      .catch(() => alive && setPreview({ title, fullPath, text: null, missing: true }));
+      .catch(() => alive && setPreview({ title, fullPath, dir, markdown: null, missing: true }));
     return () => {
       alive = false;
     };

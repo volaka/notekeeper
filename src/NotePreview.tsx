@@ -1,6 +1,38 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { useEditor, EditorContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Markdown } from "@tiptap/markdown";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { NoteImage } from "./lib/NoteImage";
 
-export type PreviewData = { title: string; fullPath: string; text: string | null; missing: boolean };
+export type PreviewData = { title: string; fullPath: string; dir: string; markdown: string | null; missing: boolean };
+
+// Read-only rendering of the note's markdown (same extensions as the editor).
+function RenderedMarkdown({ markdown, dir }: { markdown: string; dir: string }) {
+  const extensions = useMemo(
+    () => [
+      StarterKit.configure({ link: { openOnClick: false } }),
+      Markdown,
+      TaskList,
+      TaskItem,
+      Table,
+      TableRow,
+      TableHeader,
+      TableCell,
+      NoteImage(dir),
+    ],
+    [dir]
+  );
+  const editor = useEditor({
+    extensions,
+    content: markdown,
+    contentType: "markdown",
+    editable: false,
+    editorProps: { handleDOMEvents: { click: (_v, e) => ((e.target as HTMLElement).closest("a") ? (e.preventDefault(), true) : false) } },
+  });
+  return editor ? <EditorContent editor={editor} /> : null;
+}
 
 // Small card shown when a note link is clicked: a short preview and the full path.
 export default function NotePreview({
@@ -45,7 +77,15 @@ export default function NotePreview({
       </div>
       <div className="preview-path" title={data.fullPath}>{data.fullPath}</div>
       <div className="preview-body">
-        {data.missing ? "This note does not exist." : data.text === null ? "Loading…" : data.text || "(empty note)"}
+        {data.missing ? (
+          "This note does not exist."
+        ) : data.markdown === null ? (
+          "Loading…"
+        ) : data.markdown.trim() === "" ? (
+          "(empty note)"
+        ) : (
+          <RenderedMarkdown key={data.fullPath} markdown={data.markdown} dir={data.dir} />
+        )}
       </div>
     </div>
   );
