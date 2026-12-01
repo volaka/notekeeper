@@ -38,3 +38,40 @@ export function resolveNoteHref(fromDir: string, href: string, root: string): st
   const abs = (fromDir.startsWith("/") ? "/" : "") + stack.join("/");
   return abs === root || abs.startsWith(root + "/") ? abs : null;
 }
+
+type PMJson = { type?: string; text?: string; marks?: { type: string; attrs?: { href?: string } }[]; content?: PMJson[] };
+
+export function noteNameOfHref(href: string): string {
+  const last = href.split("/").pop() ?? href;
+  let name = last;
+  try {
+    name = decodeURIComponent(last);
+  } catch {
+    /* keep as is */
+  }
+  return name.replace(/\.md$/i, "");
+}
+
+// Links to notes whose text is just the path (typed by hand, or from older versions) show the note name instead.
+// Returns null when nothing needed changing.
+export function nameNoteLinks(doc: PMJson): PMJson | null {
+  let changed = false;
+  const fix = (node: PMJson): PMJson => {
+    const href = node.type === "text" ? node.marks?.find((m) => m.type === "link")?.attrs?.href : undefined;
+    if (href && isNoteHref(href) && node.text) {
+      let decoded = href;
+      try {
+        decoded = decodeURIComponent(href);
+      } catch {
+        /* keep as is */
+      }
+      if (node.text === href || node.text === decoded) {
+        changed = true;
+        return { ...node, text: noteNameOfHref(href) };
+      }
+    }
+    return node.content ? { ...node, content: node.content.map(fix) } : node;
+  };
+  const fixed = fix(doc);
+  return changed ? fixed : null;
+}

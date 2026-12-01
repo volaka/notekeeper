@@ -7,14 +7,15 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import { openUrl } from "@tauri-apps/plugin-opener";
 import Toolbar from "./Toolbar";
 import TableControls from "./TableControls";
-import { labelsOf, mtimeOf, writeNote, type Note } from "./lib/notes";
+import { labelsOf, mtimeOf, readNote, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
 import { noteDirOf, saveImage } from "./lib/assets";
 import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
-import { isNoteHref, noteLinks, relativeLink } from "./lib/links";
+import { isNoteHref, nameNoteLinks, noteLinks, noteNameOfHref, relativeLink, resolveNoteHref } from "./lib/links";
 import { exportHtml } from "./lib/export";
 import { fuzzyFilter } from "./lib/fuzzy";
 import { NoteMention, type MentionState } from "./lib/NoteMention";
+import NotePreview, { type PreviewData } from "./NotePreview";
 import NotePicker, { type PickerItem } from "./NotePicker";
 import { noteBaseOf } from "./lib/assets";
 import type { NoteNode } from "./lib/labels";
@@ -52,6 +53,11 @@ export default function Editor(props: Props) {
   const [mentionIndex, setMentionIndex] = useState(0);
   const mentionRef = useRef<{ state: MentionState | null; items: PickerItem[]; index: number }>({ state: null, items: [], index: 0 });
   const dismissedAt = useRef(-1);
+  // click on a note link: preview card (second click or ↗ opens the note)
+  const [linkPop, setLinkPop] = useState<{ key: number; href: string; abs: string | null; x: number; y: number } | null>(null);
+  const linkPopRef = useRef(linkPop);
+  linkPopRef.current = linkPop;
+  const [preview, setPreview] = useState<PreviewData | null>(null);
 
   const cb = useRef(props);
   cb.current = props;
@@ -156,7 +162,9 @@ export default function Editor(props: Props) {
     content: note.body,
     contentType: "markdown",
     onCreate: ({ editor: e }) => {
-      const fixed = wrapLooseImages(e.getJSON());
+      const json = e.getJSON();
+      const wrapped = wrapLooseImages(json);
+      const fixed = nameNoteLinks(wrapped ?? json) ?? wrapped;
       if (fixed) e.commands.setContent(fixed, { emitUpdate: false });
     },
     onUpdate: ({ editor: e }) => {
@@ -167,13 +175,23 @@ export default function Editor(props: Props) {
       handlePaste: (_view, event) => handleFiles(event.clipboardData?.files),
       handleDrop: (_view, event) => handleFiles((event as DragEvent).dataTransfer?.files),
       handleDOMEvents: {
-        click: (_view, event) => {
+        click: (view, event) => {
           const a = (event.target as HTMLElement).closest("a");
           if (!a) return false;
           event.preventDefault(); // never navigate the app window
           const href = a.getAttribute("href");
-          if (href && (event.metaKey || event.ctrlKey) && isNoteHref(href)) {
-            cb.current.onOpenNoteLink(href);
+          if (href && isNoteHref(href)) {
+            if (event.metaKey || event.ctrlKey) return void cb.current.onOpenNoteLink(href);
+            const key = view.posAtDOM(a, 0);
+            if (linkPopRef.current?.key === key) {
+              // second click on the same link: go to the note
+              setLinkPop(null);
+              cb.current.onOpenNoteLink(href);
+              return false;
+            }
+            const r = a.getBoundingClientRect();
+            const abs = resolveNoteHref(noteDirOf(path), href, cb.current.rootPath);
+            setLinkPop({ key, href, abs, x: r.left, y: r.bottom });
           } else if (href && (event.metaKey || event.ctrlKey)) {
             openUrl(href).catch((e) => cb.current.onError(`Could not open the link: ${e}`));
           }
@@ -261,6 +279,31 @@ export default function Editor(props: Props) {
     setLabels(labelsRef.current);
     scheduleSave();
   }
+
+  useEffect(() => {
+    if (!linkPop) return setPreview(null);
+    const title = noteNameOfHref(linkPop.href);
+    const fullPath = linkPop.abs ?? decodeURI(linkPop.href);
+    if (!linkPop.abs) return setPreview({ title, fullPath, text: null, missing: true });
+    setPreview({ title, fullPath, text: null, missing: false });
+    let alive = true;
+    readNote(linkPop.abs)
+      .then((n) => {
+        if (!alive) return;
+        const text = n.body
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, "") // images
+          .replace(/^#{1,6}\s+/gm, "")
+          .replace(/(\*\*|__|`)/g, "")
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim();
+        setPreview({ title, fullPath, text: text.length > 500 ? text.slice(0, 500).trimEnd() + "…" : text, missing: false });
+      })
+      .catch(() => alive && setPreview({ title, fullPath, text: null, missing: true }));
+    return () => {
+      alive = false;
+    };
+  }, [linkPop?.key, linkPop?.href]);
 
   const pickerItems = useMemo<PickerItem[]>(() => {
     if (!mention) return [];
@@ -384,6 +427,18 @@ export default function Editor(props: Props) {
         <EditorContent editor={editor} />
         <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
       </div>
+      {linkPop && preview && (
+        <NotePreview
+          data={preview}
+          x={linkPop.x}
+          y={linkPop.y}
+          onClose={() => setLinkPop(null)}
+          onOpen={() => {
+            setLinkPop(null);
+            cb.current.onOpenNoteLink(linkPop.href);
+          }}
+        />
+      )}
       {mention && (
         <NotePicker items={pickerItems} index={mentionRef.current.index} x={mention.x} y={mention.y} onPick={pickNote} onHover={setMentionIndex} />
       )}
