@@ -6,6 +6,7 @@ import { exists } from "@tauri-apps/plugin-fs";
 import Editor from "./Editor";
 import Sidebar from "./Sidebar";
 import Tabs from "./Tabs";
+import QuickSwitcher from "./QuickSwitcher";
 import TrashDialog from "./TrashDialog";
 import Welcome from "./Welcome";
 import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
@@ -33,6 +34,7 @@ export default function App() {
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [tabs, setTabs] = useState<string[]>([]);
   const [labelColors, setLabelColors] = useState<LabelColors>({});
   const [labelMenu, setLabelMenu] = useState<{ label: string; x: number; y: number } | null>(null);
@@ -428,6 +430,9 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         onNewNote(selected ? parentOf(selected) : notesPath);
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === "o" || e.key.toLowerCase() === "p")) {
+        e.preventDefault();
+        setSwitcherOpen((open) => !open);
       } else if (e.ctrlKey && e.key === "Tab") {
         e.preventDefault();
         cycleTab(e.shiftKey ? -1 : 1);
@@ -501,6 +506,18 @@ export default function App() {
           colors={labelColors}
           onPick={pickLabelColor}
           onClose={() => setLabelMenu(null)}
+        />
+      )}
+      {switcherOpen && (
+        <QuickSwitcher
+          notes={allNotes}
+          root={notesPath}
+          current={selected}
+          onClose={() => setSwitcherOpen(false)}
+          onPick={(path) => {
+            setSwitcherOpen(false);
+            void attempt(() => openNote(path));
+          }}
         />
       )}
       {settingsOpen && (
