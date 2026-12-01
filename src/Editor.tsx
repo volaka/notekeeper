@@ -11,8 +11,11 @@ import { labelsOf, mtimeOf, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
 import { noteDirOf, saveImage } from "./lib/assets";
 import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
-import { isNoteHref, noteLinks } from "./lib/links";
+import { isNoteHref, noteLinks, relativeLink } from "./lib/links";
 import { exportHtml } from "./lib/export";
+import { fuzzyFilter } from "./lib/fuzzy";
+import { NoteMention, type MentionState } from "./lib/NoteMention";
+import NotePicker, { type PickerItem } from "./NotePicker";
 import { noteBaseOf } from "./lib/assets";
 import type { NoteNode } from "./lib/labels";
 
@@ -23,6 +26,7 @@ type Props = {
   path: string;
   note: Note;
   allLabels: string[];
+  rootPath: string;
   notes: NoteNode[]; // all notes, for the "link to a note" suggestions
   // App calls this (through the ref) before renaming/moving/deleting, so no save lands on a stale path
   flushRef: MutableRefObject<(() => Promise<void>) | null>;
@@ -43,6 +47,11 @@ export default function Editor(props: Props) {
   const [labels, setLabels] = useState<string[]>(() => labelsOf(note.frontmatter));
   const [labelInput, setLabelInput] = useState("");
   const [conflict, setConflict] = useState(false);
+  // "@" note search
+  const [mention, setMention] = useState<MentionState | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const mentionRef = useRef<{ state: MentionState | null; items: PickerItem[]; index: number }>({ state: null, items: [], index: 0 });
+  const dismissedAt = useRef(-1);
 
   const cb = useRef(props);
   cb.current = props;
@@ -129,6 +138,15 @@ export default function Editor(props: Props) {
       TableHeader,
       TableCell,
       NoteImage(noteDirOf(path)),
+      NoteMention({
+        onChange: (st) => {
+          if (!st) dismissedAt.current = -1;
+          else if (st.from === dismissedAt.current) st = null; // closed with Esc: stay closed until the "@" is gone
+          if (!st && !mentionRef.current.state) return;
+          setMention(st);
+        },
+        onKey: (e) => mentionKey(e),
+      }),
     ],
     [path]
   );
@@ -244,6 +262,58 @@ export default function Editor(props: Props) {
     scheduleSave();
   }
 
+  const pickerItems = useMemo<PickerItem[]>(() => {
+    if (!mention) return [];
+    const root = props.rootPath;
+    const all = props.notes
+      .filter((n) => n.path !== path)
+      .sort((a, b) => b.mtime - a.mtime) // no query yet: most recently changed first
+      .map((n) => {
+        const rel = n.path.slice(root.length + 1).replace(/\.md$/i, "");
+        const cut = rel.lastIndexOf("/");
+        return { item: { path: n.path, name: n.name, folder: cut < 0 ? "" : rel.slice(0, cut) }, name: n.name, path: rel };
+      });
+    return fuzzyFilter(mention.query, all);
+  }, [mention?.query, mention !== null, props.notes, path]);
+  mentionRef.current = { state: mention, items: pickerItems, index: Math.min(mentionIndex, Math.max(0, pickerItems.length - 1)) };
+  useEffect(() => setMentionIndex(0), [mention?.query]);
+
+  function pickNote(it: PickerItem) {
+    const st = mentionRef.current.state;
+    const ed = editorRef.current; // (the extension was created before the editor existed)
+    if (!st || !ed) return;
+    const href = relativeLink(noteDirOf(path), it.path);
+    ed.chain()
+      .focus()
+      .insertContentAt({ from: st.from, to: st.to }, [
+        { type: "text", text: it.name, marks: [{ type: "link", attrs: { href } }] },
+        { type: "text", text: " " }, // typing on must not extend the link
+      ])
+      .run();
+    setMention(null);
+  }
+
+  function mentionKey(e: KeyboardEvent): boolean {
+    const m = mentionRef.current;
+    if (!m.state) return false;
+    if (e.key === "Escape") {
+      dismissedAt.current = m.state.from;
+      setMention(null);
+      return true;
+    }
+    if (m.items.length === 0) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const d = e.key === "ArrowDown" ? 1 : -1;
+      setMentionIndex((m.index + d + m.items.length) % m.items.length);
+      return true;
+    }
+    if (e.key === "Enter" || e.key === "Tab") {
+      pickNote(m.items[m.index]);
+      return true;
+    }
+    return false;
+  }
+
   const words = useEditorState({
     editor,
     selector: ({ editor: e }) => {
@@ -314,6 +384,9 @@ export default function Editor(props: Props) {
         <EditorContent editor={editor} />
         <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
       </div>
+      {mention && (
+        <NotePicker items={pickerItems} index={mentionRef.current.index} x={mention.x} y={mention.y} onPick={pickNote} onHover={setMentionIndex} />
+      )}
       <div className={"status " + status}>
         {words} {words === 1 ? "word" : "words"} · {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Save failed"}
       </div>

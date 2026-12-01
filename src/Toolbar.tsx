@@ -72,7 +72,8 @@ export default function Toolbar({
         : `https://${raw}`;
     if (editor.state.selection.empty && !editor.isActive("link")) {
       // nothing selected: insert the address itself as a link
-      chain().insertContent({ type: "text", text: raw, marks: [{ type: "link", attrs: { href } }] }).run();
+      const text = noteLinks.find((n) => n.href === raw)?.name ?? raw;
+      chain().insertContent({ type: "text", text, marks: [{ type: "link", attrs: { href } }] }).run();
     } else {
       chain().extendMarkRange("link").setLink({ href }).run();
     }

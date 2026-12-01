@@ -228,3 +228,24 @@ body { background: var(--bg); color: var(--text); }
   .app, .main, .editor, .editor-content { display: block; height: auto; overflow: visible; }
   .tiptap { max-width: none; padding: 0; color: #000; }
 }
+
+/* links to other notes: a small chip with the note name */
+.tiptap a[href$=".md"]:not([href*=":"]) {
+  display: inline; padding: 1px 8px 2px; border-radius: 6px; text-decoration: none; cursor: pointer;
+  color: var(--indigo); background: rgba(123, 130, 240, 0.14); border: 1px solid rgba(123, 130, 240, 0.28);
+  box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.tiptap a[href$=".md"]:not([href*=":"])::before { content: "📄 "; font-size: 0.85em; }
+.tiptap a[href$=".md"]:not([href*=":"]):hover { background: rgba(123, 130, 240, 0.26); }
+
+/* "@" note search popup */
+.picker {
+  position: fixed; z-index: 80; width: 330px; max-height: 280px; overflow-y: auto; padding: 4px;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+}
+.picker-item { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.picker-item.active { background: var(--indigo); color: #fff; }
+.picker-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-folder { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.picker-item.active .picker-folder { color: rgba(255,255,255,0.75); }
+.picker-empty { padding: 8px 10px; font-size: 13px; color: var(--muted); }

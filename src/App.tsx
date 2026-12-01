@@ -335,6 +335,7 @@ export default function App() {
             path={selected}
             note={note}
             allLabels={allLabels}
+            rootPath={notesPath}
             notes={allNotes}
             flushRef={flushRef}
             busyRef={busyRef}
