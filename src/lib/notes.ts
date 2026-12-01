@@ -1,12 +1,22 @@
 import { join } from "@tauri-apps/api/path";
-import { exists, readDir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { exists, readDir, readTextFile, stat, writeTextFile } from "@tauri-apps/plugin-fs";
 import { parse, stringify } from "yaml";
 
 export type TreeNode =
   | { kind: "folder"; name: string; path: string; children: TreeNode[] }
-  | { kind: "note"; name: string; path: string; labels: string[] };
+  | { kind: "note"; name: string; path: string; labels: string[]; mtime: number };
 
-// Folders = real directories, notes = .md files. Hidden entries are skipped.
+// Modified time in ms, or null when the file can't be read (deleted, moved, ...).
+export async function mtimeOf(path: string): Promise<number | null> {
+  try {
+    return (await stat(path)).mtime?.getTime() ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+// Folders = real directories, notes = .md files.
+// Hidden entries and the "<note>.assets" image folders are not shown.
 export async function listTree(dir: string): Promise<TreeNode[]> {
   const entries = await readDir(dir);
   const nodes: TreeNode[] = [];
@@ -14,6 +24,7 @@ export async function listTree(dir: string): Promise<TreeNode[]> {
     if (e.name.startsWith(".")) continue;
     const path = await join(dir, e.name);
     if (e.isDirectory) {
+      if (e.name.toLowerCase().endsWith(".assets")) continue;
       nodes.push({ kind: "folder", name: e.name, path, children: await listTree(path) });
     } else if (e.isFile && e.name.toLowerCase().endsWith(".md")) {
       let labels: string[] = [];
@@ -22,7 +33,7 @@ export async function listTree(dir: string): Promise<TreeNode[]> {
       } catch {
         // unreadable note: list it without labels
       }
-      nodes.push({ kind: "note", name: e.name.replace(/\.md$/i, ""), path, labels });
+      nodes.push({ kind: "note", name: e.name.replace(/\.md$/i, ""), path, labels, mtime: (await mtimeOf(path)) ?? 0 });
     }
   }
   return nodes.sort((a, b) =>

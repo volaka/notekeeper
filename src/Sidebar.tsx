@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TreeNode } from "./lib/notes";
+import type { SortMode } from "./lib/config";
 import { isInside } from "./lib/fsops";
 import { buildLabelTree, collectLabels, flattenNotes, matchesLabel, type LabelNode } from "./lib/labels";
 import { searchNotes, type SearchResult } from "./lib/search";
+import { formatDate, sortNotes, sortTree } from "./lib/sort";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import MoveDialog, { type MoveTarget } from "./MoveDialog";
 
@@ -20,6 +22,9 @@ type Props = {
   onMove: (node: TreeNode, destDir: string) => void;
   onDelete: (node: TreeNode) => void;
   onChangeFolder: () => void;
+  onOpenTrash: () => void;
+  sort: SortMode;
+  onSortChange: (mode: SortMode) => void;
 };
 
 function RenameInput({ initial, onCommit, onCancel }: { initial: string; onCommit: (v: string) => void; onCancel: () => void }) {
@@ -95,7 +100,8 @@ function NodeView({ node, p, dnd, onMenu }: NodeProps) {
         onDragEnd={dnd.end}
         onDragOver={(e) => e.stopPropagation()} // a note is not a drop target (and must not fall through to top level)
       >
-        {label}
+        <span className="name">{label}</span>
+        {!renaming && <span className="date">{formatDate(node.mtime)}</span>}
       </div>
     );
   }
@@ -170,9 +176,24 @@ export default function Sidebar(p: Props) {
   const labels = useMemo(() => collectLabels(p.tree), [p.tree]);
   const labelTree = useMemo(() => buildLabelTree(labels), [labels]);
   const filtered = useMemo(
-    () => (labelFilter ? flattenNotes(p.tree).filter((n) => matchesLabel(n.labels, labelFilter)) : []),
-    [p.tree, labelFilter]
+    () => (labelFilter ? sortNotes(flattenNotes(p.tree).filter((n) => matchesLabel(n.labels, labelFilter)), p.sort) : []),
+    [p.tree, labelFilter, p.sort]
   );
+  const shownTree = useMemo(() => sortTree(p.tree, p.sort), [p.tree, p.sort]);
+
+  // Cmd/Ctrl+K or +F jumps to the search box
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && ["k", "f"].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        searchInput.current?.focus();
+        searchInput.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Search: debounced; a counter drops results of outdated queries.
   const searchSeq = useRef(0);
@@ -264,7 +285,13 @@ export default function Sidebar(p: Props) {
   return (
     <aside className="sidebar" onContextMenu={(e) => openMenu(e, null)}>
       <div className="sidebar-head">
-        <span className="root-name" title={p.rootPath}>{rootName}</span>
+        <div className="head-top">
+          <span className="root-name" title={p.rootPath}>{rootName}</span>
+          <select className="sort" value={p.sort} onChange={(e) => p.onSortChange(e.target.value as SortMode)} title="Sort notes">
+            <option value="name">Sort: Name</option>
+            <option value="modified">Sort: Modified</option>
+          </select>
+        </div>
         <div className="head-actions">
           <button onClick={() => p.onNewNote(p.rootPath)} title="New note">＋ Note</button>
           <button onClick={() => p.onNewFolder(p.rootPath)} title="New folder">＋ Folder</button>
@@ -273,8 +300,9 @@ export default function Sidebar(p: Props) {
 
       <div className="search">
         <input
+          ref={searchInput}
           value={query}
-          placeholder="Search notes…"
+          placeholder="Search notes…  (⌘K)"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         />
@@ -322,14 +350,15 @@ export default function Sidebar(p: Props) {
                 onClick={() => p.selected !== n.path && p.onSelect(n.path)}
                 onContextMenu={(e) => openMenu(e, n)}
               >
-                {n.name}
+                <span className="name">{n.name}</span>
+                <span className="date">{formatDate(n.mtime)}</span>
               </div>
             ))}
           </>
         ) : (
           <>
             {p.tree.length === 0 && <div className="empty">Nothing here yet. Use ＋ Note or ＋ Folder.</div>}
-            {p.tree.map((n) => (
+            {shownTree.map((n) => (
               <NodeView key={n.path} node={n} p={p} dnd={dnd} onMenu={openMenu} />
             ))}
           </>
@@ -345,7 +374,10 @@ export default function Sidebar(p: Props) {
         </div>
       )}
 
-      <button className="link" onClick={p.onChangeFolder}>Change folder</button>
+      <div className="sidebar-foot">
+        <button className="link" onClick={p.onOpenTrash}>Trash</button>
+        <button className="link" onClick={p.onChangeFolder}>Change folder</button>
+      </div>
 
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.node)} onClose={() => setMenu(null)} />}
       {moving && (

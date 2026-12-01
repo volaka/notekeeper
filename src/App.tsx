@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open } from "@tauri-apps/plugin-dialog";
 import { exists } from "@tauri-apps/plugin-fs";
 import Editor from "./Editor";
 import Sidebar from "./Sidebar";
+import TrashDialog from "./TrashDialog";
 import Welcome from "./Welcome";
-import { loadConfig, saveConfig } from "./lib/config";
-import { createFolder, deleteEntry, isInside, moveEntry, renameEntry } from "./lib/fsops";
+import { loadConfig, saveConfig, type Config, type SortMode } from "./lib/config";
+import { createFolder, isInside, moveEntry, renameEntry, trashEntry } from "./lib/fsops";
 import { collectLabels } from "./lib/labels";
 import { createNote, listTree, readNote, type Note, type TreeNode } from "./lib/notes";
+
+const parentOf = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -17,9 +21,15 @@ export default function App() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const [version, setVersion] = useState(0); // bumped to force the editor to reload the same note from disk
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortMode>("name");
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [toast, setToast] = useState<{ text: string; kind: "error" | "info" } | null>(null);
+
   const flushRef = useRef<(() => Promise<void>) | null>(null);
+  const busyRef = useRef(0); // > 0 while the app itself changes files
+  const cfgRef = useRef<Config | null>(null);
   // async actions must see the *current* selection, not the one from when they started
   const selectedRef = useRef<string | null>(null);
   const select = (path: string | null) => {
@@ -27,14 +37,28 @@ export default function App() {
     setSelected(path);
   };
 
+  const showError = (text: string) => setToast({ text, kind: "error" });
+  const showInfo = (text: string) => setToast({ text, kind: "info" });
+
   const refresh = useCallback(async (root: string) => setTree(await listTree(root)), []);
   const allLabels = useMemo(() => collectLabels(tree), [tree]);
 
   useEffect(() => {
-    if (!error) return;
-    const t = window.setTimeout(() => setError(null), 7000);
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 7000);
     return () => window.clearTimeout(t);
-  }, [error]);
+  }, [toast]);
+
+  // Remembers settings (last note, sort) next to the notes folder path.
+  async function persist(patch: Partial<Config>) {
+    if (!cfgRef.current) return;
+    cfgRef.current = { ...cfgRef.current, ...patch };
+    try {
+      await saveConfig(cfgRef.current);
+    } catch (e) {
+      console.error(e);
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -42,8 +66,14 @@ export default function App() {
         const cfg = await loadConfig();
         if (cfg) {
           if (await exists(cfg.notesPath)) {
+            cfgRef.current = cfg;
+            setSort(cfg.sort ?? "name");
             setNotesPath(cfg.notesPath);
             await refresh(cfg.notesPath);
+            if (cfg.lastNote && isInside(cfg.lastNote, cfg.notesPath) && (await exists(cfg.lastNote))) {
+              setNote(await readNote(cfg.lastNote));
+              select(cfg.lastNote);
+            }
           } else {
             setMessage(`The folder ${cfg.notesPath} no longer exists. Choose another one.`);
           }
@@ -55,12 +85,47 @@ export default function App() {
     })();
   }, [refresh]);
 
-  // Runs an action; any failure is shown instead of crashing.
+  // Save pending edits when the window loses focus or closes.
+  useEffect(() => {
+    const win = getCurrentWindow();
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    win
+      .onCloseRequested(async (event) => {
+        event.preventDefault();
+        try {
+          await Promise.race([flushRef.current?.(), new Promise((r) => setTimeout(r, 2000))]);
+        } finally {
+          await win.destroy();
+        }
+      })
+      .then((u) => (cancelled ? u() : (unlisten = u)));
+    const onBlur = () => void flushRef.current?.();
+    window.addEventListener("blur", onBlur);
+    return () => {
+      cancelled = true;
+      unlisten?.();
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  // Files can change outside the app: re-read the tree when the window comes back to the front.
+  useEffect(() => {
+    if (!notesPath) return;
+    const onFocus = () => void refresh(notesPath).catch(() => {});
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [notesPath, refresh]);
+
+  // Runs an action; any failure is shown instead of crashing. While it runs, disk checks stay quiet.
   async function attempt(fn: () => Promise<void>) {
+    busyRef.current++;
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      showError(e instanceof Error ? e.message : String(e));
+    } finally {
+      busyRef.current--;
     }
   }
 
@@ -75,7 +140,8 @@ export default function App() {
       await flush();
       // Picking the folder is the user's grant: allow file access to it.
       await invoke("allow_notes_dir", { path: dir });
-      await saveConfig({ notesPath: dir });
+      cfgRef.current = { notesPath: dir, sort };
+      await saveConfig(cfgRef.current);
       setMessage(undefined);
       select(null);
       setNote(null);
@@ -91,6 +157,7 @@ export default function App() {
   async function openNote(path: string) {
     setNote(await readNote(path));
     select(path);
+    void persist({ lastNote: path });
   }
 
   // After a rename/move: if the open note was the entry (or inside it), reopen it at its new path.
@@ -131,26 +198,63 @@ export default function App() {
   function onMove(node: TreeNode, destDir: string) {
     void attempt(async () => {
       await flush();
-      const newPath = await moveEntry(node.path, destDir);
+      const newPath = await moveEntry(node.path, destDir, node.kind);
       await refresh(notesPath!);
       await followSelection(node.path, newPath);
     });
   }
 
+  // Delete = move to the trash (restorable from the Trash dialog).
   function onDelete(node: TreeNode) {
     void attempt(async () => {
-      const what = node.kind === "folder" ? `the folder “${node.name}” and everything in it` : `the note “${node.name}”`;
-      const yes = await ask(`Delete ${what}? This can't be undone.`, { title: "Delete", kind: "warning" });
-      if (!yes) return;
-      await flush(); // settle any pending save before the file disappears
-      await deleteEntry(node.path, node.kind);
+      await flush(); // settle any pending save before the file moves
+      await trashEntry(notesPath!, node.path, node.kind);
       if (selectedRef.current && isInside(selectedRef.current, node.path)) {
         select(null);
         setNote(null);
       }
       await refresh(notesPath!);
+      showInfo(`Moved “${node.name}” to the trash.`);
     });
   }
+
+  function onSortChange(mode: SortMode) {
+    setSort(mode);
+    void persist({ sort: mode });
+  }
+
+  // The open note changed on disk and there was nothing unsaved (or the user chose the disk version).
+  function reloadSelected() {
+    const path = selectedRef.current;
+    if (!path) return;
+    void attempt(async () => {
+      setNote(await readNote(path));
+      setVersion((v) => v + 1);
+    });
+  }
+
+  function onGone() {
+    select(null);
+    setNote(null);
+    showError("The open note was deleted or moved outside Notekeeper.");
+    if (notesPath) void refresh(notesPath).catch(() => {});
+  }
+
+  // Shortcuts: Cmd/Ctrl+N new note (next to the open note), F2 rename the open note. (Cmd/Ctrl+K/F: search, in Sidebar.)
+  useEffect(() => {
+    if (!notesPath) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        onNewNote(selected ? parentOf(selected) : notesPath);
+      } else if (e.key === "F2" && selected) {
+        e.preventDefault();
+        setRenamingPath(selected);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [notesPath, selected]);
 
   if (!ready) return null;
   if (!notesPath) return <Welcome message={message} onChoose={chooseFolder} />;
@@ -171,24 +275,39 @@ export default function App() {
         onMove={onMove}
         onDelete={onDelete}
         onChangeFolder={chooseFolder}
+        onOpenTrash={() => setTrashOpen(true)}
+        sort={sort}
+        onSortChange={onSortChange}
       />
       <main className="main">
         {selected && note ? (
           <Editor
-            key={selected}
+            key={`${selected}:${version}`}
             path={selected}
             note={note}
             allLabels={allLabels}
             flushRef={flushRef}
-            onLabelsChanged={() => void refresh(notesPath)}
+            busyRef={busyRef}
+            onLabelsChanged={() => void refresh(notesPath).catch(() => {})}
+            onExternalChange={reloadSelected}
+            onGone={onGone}
+            onError={showError}
           />
         ) : (
-          <div className="placeholder">Select a note or create a new one.</div>
+          <div className="placeholder">Select a note or create a new one.  (⌘N)</div>
         )}
       </main>
-      {error && (
-        <div className="toast" onClick={() => setError(null)}>
-          {error}
+      {trashOpen && (
+        <TrashDialog
+          root={notesPath}
+          onClose={() => setTrashOpen(false)}
+          onChanged={() => void refresh(notesPath).catch(() => {})}
+          onError={showError}
+        />
+      )}
+      {toast && (
+        <div className={"toast " + toast.kind} onClick={() => setToast(null)}>
+          {toast.text}
         </div>
       )}
     </div>
