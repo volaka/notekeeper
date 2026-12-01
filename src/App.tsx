@@ -487,6 +487,7 @@ export default function App() {
             onExternalChange={reloadSelected}
             onGone={onGone}
             autosaveMs={settings.autosaveMs}
+            onOpenPath={(p) => void attempt(() => openNote(p))}
             labelColors={labelColors}
             onLabelMenu={(label, x, y) => setLabelMenu({ label, x, y })}
             spellcheck={settings.spellcheck}

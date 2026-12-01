@@ -228,7 +228,7 @@ body { background: var(--bg); color: var(--text); }
 /* ---- print / save as PDF: only the note ---- */
 @media print {
   html, body, #root { height: auto; overflow: visible; background: #fff; color: #000; }
-  .sidebar, .tabbar, .toolbar, .linkrow, .labelbar, .banner, .status, .toast, .tc-root { display: none !important; }
+  .sidebar, .tabbar, .backlinks, .toolbar, .linkrow, .labelbar, .banner, .status, .toast, .tc-root { display: none !important; }
   .app, .main, .editor, .editor-content { display: block; height: auto; overflow: visible; }
   .tiptap { max-width: none; padding: 0; color: #000; }
 }
@@ -324,3 +324,13 @@ body { background: var(--bg); color: var(--text); }
 .source-hint { align-self: center; font-size: 12px; color: var(--muted); padding-left: 6px; }
 .source-wrap { flex: 1; min-height: 0; overflow: auto; }
 .source { display: block; width: 100%; max-width: var(--editor-width, 760px); min-height: 100%; margin: 0 auto; padding: 40px 32px 120px; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: 14px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; }
+
+/* ---- backlinks ---- */
+.backlinks { flex-shrink: 0; padding-right: 150px; border-top: 1px solid var(--border); background: var(--panel); font-size: 13px; }
+.backlinks-head { display: block; width: 100%; padding: 7px 16px; border: 0; background: transparent; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+.backlinks-head:hover { color: var(--text); }
+.backlinks-list { max-height: 160px; overflow-y: auto; padding: 0 8px 8px; }
+.backlink { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+.backlink:hover { background: var(--panel-2); }
+.backlink-name { color: var(--indigo); }
+.backlink-folder { margin-left: auto; font-size: 12px; color: var(--muted); }

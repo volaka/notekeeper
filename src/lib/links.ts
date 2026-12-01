@@ -135,3 +135,22 @@ export function rewriteNoteLinks(text: string, oldDir: string, newDir: string, r
 }
 
 export { dirName };
+
+// Absolute paths of the notes that `text` (a note living in noteDir) links to.
+export function noteLinkTargets(text: string, noteDir: string, root: string): string[] {
+  const out = new Set<string>();
+  let inFence = false;
+  for (const line of text.split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    for (const m of line.matchAll(LINK)) {
+      if (m[1] || !isNoteHref(m[3])) continue;
+      const target = resolveNoteHref(noteDir, m[3], root);
+      if (target) out.add(target);
+    }
+  }
+  return [...out];
+}

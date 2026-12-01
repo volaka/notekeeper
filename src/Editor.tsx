@@ -15,6 +15,7 @@ import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
 import { isNoteHref, isWebHref, relabelLinks, noteLinks, noteNameOfHref, relativeLink, resolveNoteHref } from "./lib/links";
 import { exportHtml } from "./lib/export";
 import { chipStyle, type LabelColors } from "./lib/labelColors";
+import { findBacklinks } from "./lib/backlinks";
 import { fuzzyFilter } from "./lib/fuzzy";
 import { ShortLinks, linkTitleProblems } from "./lib/ShortLinks";
 import { NoteMention, type MentionState } from "./lib/NoteMention";
@@ -24,6 +25,8 @@ import { noteBaseOf } from "./lib/assets";
 import type { NoteNode } from "./lib/labels";
 
 const POLL_MS = 2000;
+
+let rememberBacklinksOpen = false; // the panel stays open/closed while you move between notes
 
 type Props = {
   path: string;
@@ -39,6 +42,7 @@ type Props = {
   onExternalChange: () => void; // file changed on disk and there is nothing unsaved: reload it
   onGone: () => void; // file disappeared
   autosaveMs: number;
+  onOpenPath: (path: string) => void; // open another note (backlinks)
   labelColors: LabelColors;
   onLabelMenu: (label: string, x: number, y: number) => void;
   spellcheck: boolean;
@@ -55,6 +59,8 @@ export default function Editor(props: Props) {
   const [labelInput, setLabelInput] = useState("");
   const [conflict, setConflict] = useState(false);
   // raw markdown view: the textarea edits the same text that is saved
+  const [backlinks, setBacklinks] = useState<NoteNode[]>([]);
+  const [backlinksOpen, setBacklinksOpen] = useState(rememberBacklinksOpen);
   const [source, setSource] = useState(false);
   const [sourceText, setSourceText] = useState("");
   // "@" note search
@@ -405,6 +411,20 @@ export default function Editor(props: Props) {
   });
   const shownWords = source ? (sourceText.trim() ? sourceText.trim().split(/\s+/).length : 0) : words;
 
+  // notes that link here: looked up after a short delay (a note we just left may still be saving)
+  useEffect(() => {
+    let alive = true;
+    const t = window.setTimeout(() => {
+      findBacklinks(props.rootPath, props.notes, path)
+        .then((list) => alive && setBacklinks(list))
+        .catch(() => {});
+    }, 400);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [props.notes, path]);
+
   function toggleSource() {
     const ed = editorRef.current;
     if (!ed) return;
@@ -552,6 +572,29 @@ export default function Editor(props: Props) {
       )}
       {mention && (
         <NotePicker items={pickerItems} index={mentionRef.current.index} x={mention.x} y={mention.y} onPick={pickNote} onHover={setMentionIndex} />
+      )}
+      {backlinks.length > 0 && (
+        <div className="backlinks">
+          <button
+            className="backlinks-head"
+            onClick={() => {
+              rememberBacklinksOpen = !backlinksOpen;
+              setBacklinksOpen(!backlinksOpen);
+            }}
+          >
+            {backlinksOpen ? "▾" : "▸"} Linked from {backlinks.length} {backlinks.length === 1 ? "note" : "notes"}
+          </button>
+          {backlinksOpen && (
+            <div className="backlinks-list">
+              {backlinks.map((n) => (
+                <div key={n.path} className="backlink" onClick={() => props.onOpenPath(n.path)} title={n.path}>
+                  <span className="backlink-name">{n.name}</span>
+                  <span className="backlink-folder">{n.path.slice(props.rootPath.length + 1, n.path.length - n.name.length - 4).replace(/\/$/, "")}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
       <div className={"status " + status}>
         {shownWords} {shownWords === 1 ? "word" : "words"} · {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Save failed"}
