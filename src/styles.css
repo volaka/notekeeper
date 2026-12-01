@@ -63,11 +63,12 @@ body { background: var(--bg); color: var(--text); }
   width: 260px; flex-shrink: 0; display: flex; flex-direction: column;
   background: var(--panel); border-right: 1px solid var(--border);
 }
-.sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; }
+.sidebar-head { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.head-actions { display: flex; gap: 6px; }
 .root-name { font-weight: 600; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-head button {
-  width: 28px; height: 28px; border: 0; border-radius: 6px; cursor: pointer;
-  background: var(--panel-2); color: var(--text); font-size: 16px;
+  flex: 1; height: 28px; border: 0; border-radius: 6px; cursor: pointer;
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px;
 }
 .sidebar-head button:hover { background: var(--indigo); color: #fff; }
 .tree { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
@@ -91,3 +92,36 @@ body { background: var(--bg); color: var(--text); }
 .welcome .warn { color: #e0b46a; }
 .welcome .primary { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 8px; background: var(--indigo); color: #fff; font: inherit; cursor: pointer; }
 .welcome .primary:hover { filter: brightness(1.1); }
+
+.tree-item.label { color: var(--olive); }
+.tree-item.label.selected { background: rgba(138, 154, 91, 0.18); }
+.rename { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--indigo); border-radius: 4px; padding: 1px 4px; font: inherit; outline: none; }
+.filter-bar { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 8px; color: var(--olive); font-size: 13px; }
+.filter-bar button { background: none; border: 0; color: var(--muted); cursor: pointer; }
+.filter-bar button:hover { color: var(--text); }
+.labels-section { border-top: 1px solid var(--border); padding: 8px; max-height: 30%; overflow-y: auto; }
+.section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 2px 8px 6px; }
+
+.ctx { position: fixed; z-index: 50; min-width: 160px; padding: 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: flex; flex-direction: column; }
+.ctx button { text-align: left; background: none; border: 0; color: var(--text); padding: 6px 10px; border-radius: 5px; font: inherit; font-size: 13px; cursor: pointer; }
+.ctx button:hover { background: var(--indigo); color: #fff; }
+.ctx button.danger { color: #e07a7a; }
+.ctx button.danger:hover { background: #b04a4a; color: #fff; }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.5); display: grid; place-items: center; }
+.modal { width: 360px; max-height: 70vh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; gap: 10px; }
+.modal h3 { margin: 0; font-size: 15px; }
+.modal-list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.modal-list button { text-align: left; background: none; border: 0; color: var(--text); padding: 7px 10px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; }
+.modal-list button:hover { background: var(--panel-2); }
+.modal .link { align-self: flex-end; background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; }
+
+.labelbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgba(138, 154, 91, 0.18); color: var(--olive); font-size: 12px; }
+.chip button { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
+.labelbar input { flex: 1; min-width: 160px; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 13px; }
+
+.toast { position: fixed; left: 276px; bottom: 14px; z-index: 70; max-width: 420px; padding: 10px 14px; background: #3a2323; color: #f0b4b4; border: 1px solid #6b3a3a; border-radius: 8px; font-size: 13px; cursor: pointer; }
+
+.tree-item.folder { display: flex; align-items: center; gap: 4px; }
+.tree-item.folder .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

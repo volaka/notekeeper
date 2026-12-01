@@ -4,7 +4,7 @@ import { parse, stringify } from "yaml";
 
 export type TreeNode =
   | { kind: "folder"; name: string; path: string; children: TreeNode[] }
-  | { kind: "note"; name: string; path: string };
+  | { kind: "note"; name: string; path: string; labels: string[] };
 
 // Folders = real directories, notes = .md files. Hidden entries are skipped.
 export async function listTree(dir: string): Promise<TreeNode[]> {
@@ -16,12 +16,25 @@ export async function listTree(dir: string): Promise<TreeNode[]> {
     if (e.isDirectory) {
       nodes.push({ kind: "folder", name: e.name, path, children: await listTree(path) });
     } else if (e.isFile && e.name.toLowerCase().endsWith(".md")) {
-      nodes.push({ kind: "note", name: e.name.replace(/\.md$/i, ""), path });
+      let labels: string[] = [];
+      try {
+        labels = labelsOf((await readNote(path)).frontmatter);
+      } catch {
+        // unreadable note: list it without labels
+      }
+      nodes.push({ kind: "note", name: e.name.replace(/\.md$/i, ""), path, labels });
     }
   }
   return nodes.sort((a, b) =>
     a.kind !== b.kind ? (a.kind === "folder" ? -1 : 1) : a.name.localeCompare(b.name)
   );
+}
+
+// Labels live in the frontmatter as `labels: [a, b]`; "/" makes them hierarchical (work/api).
+export function labelsOf(fm: Record<string, unknown>): string[] {
+  const raw = fm.labels;
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
+  return list.map((x) => String(x).trim()).filter(Boolean);
 }
 
 export type Note = { frontmatter: Record<string, unknown>; body: string };
