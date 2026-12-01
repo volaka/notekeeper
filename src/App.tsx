@@ -7,8 +7,11 @@ import Editor from "./Editor";
 import Sidebar from "./Sidebar";
 import TrashDialog from "./TrashDialog";
 import Welcome from "./Welcome";
-import { loadConfig, saveConfig, type Config, type SortMode, type Theme } from "./lib/config";
-import { createFolder, isInside, moveEntry, renameEntry, trashEntry } from "./lib/fsops";
+import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
+import { exportNotesZip } from "./lib/backup";
+import { linkTitleSettings } from "./lib/ShortLinks";
+import SettingsDialog from "./Settings";
+import { autoEmptyTrash, createFolder, isInside, moveEntry, renameEntry, trashEntry } from "./lib/fsops";
 import { collectLabels, flattenNotes } from "./lib/labels";
 import { resolveNoteHref } from "./lib/links";
 import { createNote, listTree, readNote, writeNote, type Note, type TreeNode } from "./lib/notes";
@@ -24,9 +27,11 @@ export default function App() {
   const [note, setNote] = useState<Note | null>(null);
   const [version, setVersion] = useState(0); // bumped to force the editor to reload the same note from disk
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortMode>("name");
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [configFile, setConfigFile] = useState("");
+  const sort = settings.sort;
   const [trashOpen, setTrashOpen] = useState(false);
-  const [theme, setTheme] = useState<Theme>("dark");
   const [toast, setToast] = useState<{ text: string; kind: "error" | "info" } | null>(null);
 
   const flushRef = useRef<(() => Promise<void>) | null>(null);
@@ -46,9 +51,19 @@ export default function App() {
   const allLabels = useMemo(() => collectLabels(tree), [tree]);
   const allNotes = useMemo(() => flattenNotes(tree), [tree]);
 
+  // settings that are applied through the page itself
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    const root = document.documentElement;
+    root.dataset.theme = settings.theme;
+    root.dataset.palette = settings.palette;
+    root.style.setProperty("--editor-size", `${settings.fontSize}px`);
+    root.style.setProperty("--editor-width", { narrow: "620px", normal: "760px", wide: "980px" }[settings.width]);
+    linkTitleSettings.enabled = settings.linkTitles;
+  }, [settings]);
+
+  useEffect(() => {
+    configPaths().then((p) => setConfigFile(p.file)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -74,10 +89,10 @@ export default function App() {
         if (cfg) {
           if (await exists(cfg.notesPath)) {
             cfgRef.current = cfg;
-            setSort(cfg.sort ?? "name");
-            setTheme(cfg.theme ?? "dark");
+            setSettings(settingsFrom(cfg as unknown as Record<string, unknown>));
             setNotesPath(cfg.notesPath);
             await refresh(cfg.notesPath);
+            if (cfg.trashDays) await autoEmptyTrash(cfg.notesPath, cfg.trashDays).catch(() => {});
             if (cfg.lastNote && isInside(cfg.lastNote, cfg.notesPath) && (await exists(cfg.lastNote))) {
               setNote(await readNote(cfg.lastNote));
               select(cfg.lastNote);
@@ -148,7 +163,7 @@ export default function App() {
       await flush();
       // Picking the folder is the user's grant: allow file access to it.
       await invoke("allow_notes_dir", { path: dir });
-      cfgRef.current = { notesPath: dir, sort, theme };
+      cfgRef.current = { notesPath: dir, ...settings };
       await saveConfig(cfgRef.current);
       setMessage(undefined);
       select(null);
@@ -226,15 +241,23 @@ export default function App() {
     });
   }
 
-  function onSortChange(mode: SortMode) {
-    setSort(mode);
-    void persist({ sort: mode });
+  function updateSettings(patch: Partial<Settings>) {
+    setSettings((prev) => ({ ...prev, ...patch }));
+    void persist(patch);
+    if (patch.trashDays && notesPath) void autoEmptyTrash(notesPath, patch.trashDays).catch(() => {});
   }
 
-  function onToggleTheme() {
-    const next: Theme = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    void persist({ theme: next });
+  function onSortChange(mode: SortMode) {
+    updateSettings({ sort: mode });
+  }
+
+  async function onExportZip() {
+    try {
+      const out = await exportNotesZip(notesPath!);
+      if (out) showInfo(`Backup saved to ${out}`);
+    } catch (e) {
+      showError(`Could not create the backup: ${e}`);
+    }
   }
 
   // Pinned notes carry `pinned: true` in their frontmatter.
@@ -320,13 +343,11 @@ export default function App() {
         onRenameCancel={() => setRenamingPath(null)}
         onMove={onMove}
         onDelete={onDelete}
-        onChangeFolder={chooseFolder}
         onOpenTrash={() => setTrashOpen(true)}
         sort={sort}
         onSortChange={onSortChange}
         onTogglePin={onTogglePin}
-        theme={theme}
-        onToggleTheme={onToggleTheme}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
       <main className="main">
         {selected && note ? (
@@ -342,6 +363,8 @@ export default function App() {
             onLabelsChanged={() => void refresh(notesPath).catch(() => {})}
             onExternalChange={reloadSelected}
             onGone={onGone}
+            autosaveMs={settings.autosaveMs}
+            spellcheck={settings.spellcheck}
             onOpenNoteLink={onOpenNoteLink}
             onInfo={showInfo}
             onError={showError}
@@ -350,6 +373,17 @@ export default function App() {
           <div className="placeholder">Select a note or create a new one.  (⌘N)</div>
         )}
       </main>
+      {settingsOpen && (
+        <SettingsDialog
+          settings={settings}
+          notesPath={notesPath}
+          configFile={configFile}
+          onChange={updateSettings}
+          onChooseFolder={() => void chooseFolder()}
+          onExportZip={onExportZip}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       {trashOpen && (
         <TrashDialog
           root={notesPath}

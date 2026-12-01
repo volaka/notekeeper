@@ -89,12 +89,46 @@ export type TrashItem = { name: string; path: string; kind: "note" | "folder" };
 const extFor = (kind: "note" | "folder") => (kind === "note" ? ".md" : "");
 const baseFor = (name: string, kind: "note" | "folder") => (kind === "note" ? name.replace(/\.md$/i, "") : name);
 
+// When each trash entry was deleted (needed for "empty the trash after N days"): .trash/.deleted.json
+const trashMetaPath = (root: string) => join(root, TRASH, ".deleted.json");
+
+async function readTrashMeta(root: string): Promise<Record<string, number>> {
+  try {
+    const p = await trashMetaPath(root);
+    return (await exists(p)) ? JSON.parse(await readTextFile(p)) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeTrashMeta(root: string, meta: Record<string, number>): Promise<void> {
+  await writeTextFile(await trashMetaPath(root), JSON.stringify(meta));
+}
+
+const trashRootOf = (itemPath: string) => noteDirOf(noteDirOf(itemPath)); // <root>/.trash/<entry> -> <root>
+
+async function forgetDeleted(root: string, itemPath: string): Promise<void> {
+  const meta = await readTrashMeta(root);
+  const key = await basename(itemPath);
+  if (key in meta) {
+    delete meta[key];
+    await writeTrashMeta(root, meta);
+  }
+}
+
 export async function trashEntry(root: string, path: string, kind: "note" | "folder"): Promise<void> {
   const trash = await join(root, TRASH);
   await mkdir(trash, { recursive: true });
   const target = await uniqueChild(trash, baseFor(await basename(path), kind), extFor(kind));
   if (kind === "note") await relocateNote(path, target);
   else await rename(path, target);
+  try {
+    const meta = await readTrashMeta(root);
+    meta[await basename(target)] = Date.now();
+    await writeTrashMeta(root, meta);
+  } catch {
+    // the note is safely in the trash; only the auto-empty timer is missing
+  }
 }
 
 export async function listTrash(root: string): Promise<TrashItem[]> {
@@ -114,16 +148,43 @@ export async function restoreEntry(root: string, item: TrashItem): Promise<void>
   const target = await uniqueChild(root, item.name, extFor(item.kind));
   if (item.kind === "note") await relocateNote(item.path, target);
   else await rename(item.path, target);
+  await forgetDeleted(root, item.path).catch(() => {});
 }
 
 export async function purgeEntry(item: TrashItem): Promise<void> {
   if (item.kind === "folder") {
     await remove(item.path, { recursive: true });
-    return;
+  } else {
+    const assets = await join(noteDirOf(item.path), assetsFolderName(noteBaseOf(item.path)));
+    await remove(item.path);
+    if (await exists(assets)) await remove(assets, { recursive: true });
   }
-  const assets = await join(noteDirOf(item.path), assetsFolderName(noteBaseOf(item.path)));
-  await remove(item.path);
-  if (await exists(assets)) await remove(assets, { recursive: true });
+  await forgetDeleted(trashRootOf(item.path), item.path).catch(() => {});
+}
+
+// Deletes trash entries older than `days`. Entries without a recorded date start counting now.
+// Returns how many were deleted.
+export async function autoEmptyTrash(root: string, days: number): Promise<number> {
+  const items = await listTrash(root);
+  if (items.length === 0) return 0;
+  const meta = await readTrashMeta(root);
+  const now = Date.now();
+  let removed = 0;
+  let metaChanged = false;
+  for (const item of items) {
+    const key = await basename(item.path);
+    if (!(key in meta)) {
+      meta[key] = now;
+      metaChanged = true;
+    } else if (now - meta[key] > days * 86_400_000) {
+      await purgeEntry(item);
+      delete meta[key];
+      metaChanged = true;
+      removed++;
+    }
+  }
+  if (metaChanged) await writeTrashMeta(root, meta).catch(() => {});
+  return removed;
 }
 
 export async function emptyTrash(root: string): Promise<void> {

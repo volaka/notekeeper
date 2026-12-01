@@ -21,7 +21,6 @@ import NotePicker, { type PickerItem } from "./NotePicker";
 import { noteBaseOf } from "./lib/assets";
 import type { NoteNode } from "./lib/labels";
 
-const SAVE_DELAY_MS = 800;
 const POLL_MS = 2000;
 
 type Props = {
@@ -37,6 +36,8 @@ type Props = {
   onLabelsChanged: () => void;
   onExternalChange: () => void; // file changed on disk and there is nothing unsaved: reload it
   onGone: () => void; // file disappeared
+  autosaveMs: number;
+  spellcheck: boolean;
   onOpenNoteLink: (href: string) => void; // ⌘-click on a link to another note
   onInfo: (message: string) => void;
   onError: (message: string) => void;
@@ -113,7 +114,7 @@ export default function Editor(props: Props) {
     dirty.current = true;
     setStatus("saving");
     if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void saveRef.current(), SAVE_DELAY_MS);
+    timer.current = window.setTimeout(() => void saveRef.current(), cb.current.autosaveMs);
   }
 
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
@@ -210,6 +211,14 @@ export default function Editor(props: Props) {
     },
   });
   editorRef.current = editor;
+
+  useEffect(() => {
+    try {
+      editor?.view.dom.setAttribute("spellcheck", String(props.spellcheck));
+    } catch {
+      // the editor is not mounted yet: applied on the next render
+    }
+  }, [editor, props.spellcheck]);
 
   // ---- detect edits made outside the app ----
   async function checkDisk() {

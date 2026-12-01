@@ -21,13 +21,11 @@ type Props = {
   onRenameCancel: () => void;
   onMove: (node: TreeNode, destDir: string) => void;
   onDelete: (node: TreeNode) => void;
-  onChangeFolder: () => void;
   onOpenTrash: () => void;
   sort: SortMode;
   onSortChange: (mode: SortMode) => void;
   onTogglePin: (node: Extract<TreeNode, { kind: "note" }>) => void;
-  theme: "dark" | "light";
-  onToggleTheme: () => void;
+  onOpenSettings: () => void;
 };
 
 function RenameInput({ initial, onCommit, onCancel }: { initial: string; onCommit: (v: string) => void; onCancel: () => void }) {
@@ -396,8 +394,7 @@ export default function Sidebar(p: Props) {
 
       <div className="sidebar-foot">
         <button className="link" onClick={p.onOpenTrash}>Trash</button>
-        <button className="link" onClick={p.onToggleTheme}>{p.theme === "dark" ? "Light" : "Dark"} theme</button>
-        <button className="link" onClick={p.onChangeFolder}>Change folder</button>
+        <button className="link" onClick={p.onOpenSettings}>Settings</button>
       </div>
 
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.node)} onClose={() => setMenu(null)} />}

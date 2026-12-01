@@ -37,6 +37,9 @@ const titles = new Map<string, string | null>();
 const pending = new Set<string>();
 
 // Editor sets this so a real failure (offline, blocked, plugin missing) is shown once instead of staying silent.
+// Settings → "Web link titles": when false the app never goes online.
+export const linkTitleSettings = { enabled: true };
+
 export const linkTitleProblems: { handler: ((message: string) => void) | null; reported: boolean } = { handler: null, reported: false };
 
 // A link whose text is its own address becomes a short label ("auth0.com/…/react-native") and,
@@ -48,7 +51,7 @@ export const ShortLinks = Extension.create({
       const tr = view.state.tr;
       const todo = linkNodes(view.state).filter((f) => {
         const title = titles.get(f.href);
-        return isWebHref(f.href) && !!title && title !== f.text && (isRaw(f) || f.text === webLabel(f.href));
+        return linkTitleSettings.enabled && isWebHref(f.href) && !!title && title !== f.text && (isRaw(f) || f.text === webLabel(f.href));
       });
       if (todo.length === 0) return;
       for (const f of todo.reverse()) tr.replaceWith(f.from, f.to, view.state.schema.text(titles.get(f.href)!, f.marks));
@@ -73,6 +76,7 @@ export const ShortLinks = Extension.create({
           let alive = true;
           const scan = () => {
             let ready = false;
+            if (!linkTitleSettings.enabled) return;
             for (const f of linkNodes(view.state)) {
               if (!isWebHref(f.href) || !(isRaw(f) || f.text === webLabel(f.href))) continue;
               if (titles.has(f.href)) ready ||= !!titles.get(f.href);
