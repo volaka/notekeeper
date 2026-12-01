@@ -101,3 +101,37 @@ export function relabelLinks(doc: PMJson): PMJson | null {
   const fixed = fix(doc);
   return changed ? fixed : null;
 }
+
+const LINK = /(!?)\[([^\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g;
+
+const baseName = (path: string) => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
+const dirName = (path: string) => path.replace(/\/[^/]*$/, "");
+
+// After notes were moved/renamed: makes every link to a note point at the note's new place.
+// `oldDir` is where this text's note used to live, `newDir` where it lives now; `moves` maps old -> new note paths
+// (absolute, "/" separated). A link whose text is the old note name gets the new name.
+export function rewriteNoteLinks(text: string, oldDir: string, newDir: string, root: string, moves: Map<string, string>): string {
+  let inFence = false;
+  return text
+    .split("\n")
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        inFence = !inFence;
+        return line;
+      }
+      if (inFence) return line;
+      return line.replace(LINK, (whole, bang: string, label: string, href: string, title: string) => {
+        if (bang || !isNoteHref(href)) return whole;
+        const target = resolveNoteHref(oldDir, href, root);
+        if (!target) return whole;
+        const moved = moves.get(target);
+        const newTarget = moved ?? target;
+        const newHref = relativeLink(newDir, newTarget);
+        const newLabel = moved && label === baseName(target) ? baseName(moved) : label;
+        return newHref === href && newLabel === label ? whole : `[${newLabel}](${newHref}${title})`;
+      });
+    })
+    .join("\n");
+}
+
+export { dirName };

@@ -16,6 +16,7 @@ import type { LabelColors } from "./lib/labelColors";
 import { autoEmptyTrash, createFolder, isInside, moveEntry, renameEntry, trashEntry } from "./lib/fsops";
 import { collectLabels, flattenNotes } from "./lib/labels";
 import { resolveNoteHref } from "./lib/links";
+import { fixLinksAfterMove } from "./lib/linkfix";
 import { createNote, listTree, readNote, writeNote, type Note, type TreeNode } from "./lib/notes";
 
 const parentOf = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
@@ -51,7 +52,11 @@ export default function App() {
   const showError = (text: string) => setToast({ text, kind: "error" });
   const showInfo = (text: string) => setToast({ text, kind: "info" });
 
-  const refresh = useCallback(async (root: string) => setTree(await listTree(root)), []);
+  const refresh = useCallback(async (root: string) => {
+    const t = await listTree(root);
+    setTree(t);
+    return t;
+  }, []);
   const allLabels = useMemo(() => collectLabels(tree), [tree]);
   const allNotes = useMemo(() => flattenNotes(tree), [tree]);
 
@@ -196,6 +201,35 @@ export default function App() {
     }
   }
 
+  // Notes that move when `node` moves from its path to `newPath` (a folder moves all notes inside it).
+  function movesOf(node: TreeNode, newPath: string): Map<string, string> {
+    const moves = new Map<string, string>();
+    for (const n of flattenNotes([node])) moves.set(n.path, newPath + n.path.slice(node.path.length));
+    return moves;
+  }
+
+  // Links in other notes (and in the moved ones) must follow the move. Then the open note is reloaded if it changed.
+  async function followMove(node: TreeNode, newPath: string) {
+    const root = notesPath!;
+    if (newPath === node.path) {
+      await refresh(root);
+      return;
+    }
+    const moves = movesOf(node, newPath);
+    const t = await refresh(root);
+    const changed = await fixLinksAfterMove(root, flattenNotes(t).map((n) => n.path), moves);
+    await followSelection(node.path, newPath);
+    const current = selectedRef.current;
+    if (current && changed.includes(current)) {
+      setNote(await readNote(current));
+      setVersion((v) => v + 1);
+    }
+    if (changed.length > 0) {
+      const others = changed.filter((p) => !isInside(p, newPath));
+      if (others.length > 0) showInfo(`Updated links in ${others.length} ${others.length === 1 ? "note" : "notes"}.`);
+    }
+  }
+
   function onNewNote(dir: string) {
     void attempt(async () => {
       const path = await createNote(dir);
@@ -218,8 +252,7 @@ export default function App() {
     void attempt(async () => {
       await flush();
       const newPath = await renameEntry(node.path, node.kind, name);
-      await refresh(notesPath!);
-      await followSelection(node.path, newPath);
+      await followMove(node, newPath);
     });
   }
 
@@ -227,8 +260,7 @@ export default function App() {
     void attempt(async () => {
       await flush();
       const newPath = await moveEntry(node.path, destDir, node.kind);
-      await refresh(notesPath!);
-      await followSelection(node.path, newPath);
+      await followMove(node, newPath);
     });
   }
 
