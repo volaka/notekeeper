@@ -5,6 +5,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { exists } from "@tauri-apps/plugin-fs";
 import Editor from "./Editor";
 import Sidebar from "./Sidebar";
+import Tabs from "./Tabs";
 import TrashDialog from "./TrashDialog";
 import Welcome from "./Welcome";
 import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
@@ -32,6 +33,7 @@ export default function App() {
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tabs, setTabs] = useState<string[]>([]);
   const [labelColors, setLabelColors] = useState<LabelColors>({});
   const [labelMenu, setLabelMenu] = useState<{ label: string; x: number; y: number } | null>(null);
   const [configFile, setConfigFile] = useState("");
@@ -44,6 +46,12 @@ export default function App() {
   const cfgRef = useRef<Config | null>(null);
   // async actions must see the *current* selection, not the one from when they started
   const selectedRef = useRef<string | null>(null);
+  const tabsRef = useRef<string[]>([]);
+  const setTabList = (next: string[]) => {
+    tabsRef.current = next;
+    setTabs(next);
+    void persist({ openTabs: next });
+  };
   const select = (path: string | null) => {
     selectedRef.current = path;
     setSelected(path);
@@ -103,7 +111,14 @@ export default function App() {
             setNotesPath(cfg.notesPath);
             await refresh(cfg.notesPath);
             if (cfg.trashDays) await autoEmptyTrash(cfg.notesPath, cfg.trashDays).catch(() => {});
+            const restored: string[] = [];
+            for (const p of cfg.openTabs ?? []) {
+              if (isInside(p, cfg.notesPath) && (await exists(p)) && !restored.includes(p)) restored.push(p);
+            }
             if (cfg.lastNote && isInside(cfg.lastNote, cfg.notesPath) && (await exists(cfg.lastNote))) {
+              if (!restored.includes(cfg.lastNote)) restored.push(cfg.lastNote);
+              tabsRef.current = restored;
+              setTabs(restored);
               setNote(await readNote(cfg.lastNote));
               select(cfg.lastNote);
             }
@@ -178,6 +193,8 @@ export default function App() {
       setMessage(undefined);
       select(null);
       setNote(null);
+      tabsRef.current = [];
+      setTabs([]);
       setRenamingPath(null);
       setNotesPath(dir);
       await refresh(dir);
@@ -188,9 +205,45 @@ export default function App() {
 
   // Always reads from disk, so it also serves as "reopen after the path changed".
   async function openNote(path: string) {
-    setNote(await readNote(path));
+    let n: Note;
+    try {
+      n = await readNote(path);
+    } catch (e) {
+      if (tabsRef.current.includes(path)) setTabList(tabsRef.current.filter((p) => p !== path)); // a dead tab
+      throw e;
+    }
+    setNote(n);
     select(path);
+    if (!tabsRef.current.includes(path)) setTabList([...tabsRef.current, path]);
     void persist({ lastNote: path });
+  }
+
+  function closeTab(path: string) {
+    void attempt(async () => {
+      const list = tabsRef.current;
+      const i = list.indexOf(path);
+      if (i < 0) return;
+      const wasActive = selectedRef.current === path;
+      if (wasActive) await flush();
+      const next = list.filter((p) => p !== path);
+      setTabList(next);
+      if (!wasActive) return;
+      const neighbor = next[i] ?? next[i - 1];
+      if (neighbor) await openNote(neighbor);
+      else {
+        select(null);
+        setNote(null);
+      }
+    });
+  }
+
+  // Ctrl+Tab / Ctrl+Shift+Tab: next / previous tab
+  function cycleTab(step: number) {
+    const list = tabsRef.current;
+    const i = selectedRef.current ? list.indexOf(selectedRef.current) : -1;
+    if (list.length < 2 || i < 0) return;
+    const target = list[(i + step + list.length) % list.length];
+    void attempt(() => openNote(target));
   }
 
   // After a rename/move: if the open note was the entry (or inside it), reopen it at its new path.
@@ -218,6 +271,8 @@ export default function App() {
     const moves = movesOf(node, newPath);
     const t = await refresh(root);
     const changed = await fixLinksAfterMove(root, flattenNotes(t).map((n) => n.path), moves);
+    // open tabs follow the notes
+    setTabList(tabsRef.current.map((p) => (isInside(p, node.path) ? newPath + p.slice(node.path.length) : p)));
     await followSelection(node.path, newPath);
     const current = selectedRef.current;
     if (current && changed.includes(current)) {
@@ -269,9 +324,17 @@ export default function App() {
     void attempt(async () => {
       await flush(); // settle any pending save before the file moves
       await trashEntry(notesPath!, node.path, node.kind);
-      if (selectedRef.current && isInside(selectedRef.current, node.path)) {
-        select(null);
-        setNote(null);
+      const remaining = tabsRef.current.filter((p) => !isInside(p, node.path));
+      const closedActive = !!selectedRef.current && isInside(selectedRef.current, node.path);
+      const at = selectedRef.current ? tabsRef.current.indexOf(selectedRef.current) : -1;
+      setTabList(remaining);
+      if (closedActive) {
+        const neighbor = remaining[at] ?? remaining[at - 1];
+        if (neighbor) await openNote(neighbor);
+        else {
+          select(null);
+          setNote(null);
+        }
       }
       await refresh(notesPath!);
       showInfo(`Moved “${node.name}” to the trash.`);
@@ -350,6 +413,8 @@ export default function App() {
   }
 
   function onGone() {
+    const gone = selectedRef.current;
+    if (gone) setTabList(tabsRef.current.filter((p) => p !== gone));
     select(null);
     setNote(null);
     showError("The open note was deleted or moved outside Notekeeper.");
@@ -363,6 +428,9 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         onNewNote(selected ? parentOf(selected) : notesPath);
+      } else if (e.ctrlKey && e.key === "Tab") {
+        e.preventDefault();
+        cycleTab(e.shiftKey ? -1 : 1);
       } else if (e.key === "F2" && selected) {
         e.preventDefault();
         setRenamingPath(selected);
@@ -399,6 +467,7 @@ export default function App() {
         onLabelMenu={(label, x, y) => setLabelMenu({ label, x, y })}
       />
       <main className="main">
+        <Tabs tabs={tabs} active={selected} onSelect={(p) => void attempt(() => openNote(p))} onClose={closeTab} />
         {selected && note ? (
           <Editor
             key={`${selected}:${version}`}
