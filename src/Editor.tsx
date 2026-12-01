@@ -54,6 +54,9 @@ export default function Editor(props: Props) {
   const [labels, setLabels] = useState<string[]>(() => labelsOf(note.frontmatter));
   const [labelInput, setLabelInput] = useState("");
   const [conflict, setConflict] = useState(false);
+  // raw markdown view: the textarea edits the same text that is saved
+  const [source, setSource] = useState(false);
+  const [sourceText, setSourceText] = useState("");
   // "@" note search
   const [mention, setMention] = useState<MentionState | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
@@ -170,16 +173,19 @@ export default function Editor(props: Props) {
     [path]
   );
 
+  // markdown that loads into an invalid or untidy document: lone images get a paragraph, raw-address links get names
+  function tidyLoaded(e: NonNullable<typeof editorRef.current>) {
+    const json = e.getJSON();
+    const wrapped = wrapLooseImages(json);
+    const fixed = relabelLinks(wrapped ?? json) ?? wrapped;
+    if (fixed) e.commands.setContent(fixed, { emitUpdate: false });
+  }
+
   const editor = useEditor({
     extensions,
     content: note.body,
     contentType: "markdown",
-    onCreate: ({ editor: e }) => {
-      const json = e.getJSON();
-      const wrapped = wrapLooseImages(json);
-      const fixed = relabelLinks(wrapped ?? json) ?? wrapped;
-      if (fixed) e.commands.setContent(fixed, { emitUpdate: false });
-    },
+    onCreate: ({ editor: e }) => tidyLoaded(e),
     onUpdate: ({ editor: e }) => {
       bodyRef.current = e.getMarkdown();
       scheduleSave();
@@ -397,6 +403,33 @@ export default function Editor(props: Props) {
       return text ? text.split(/\s+/).length : 0;
     },
   });
+  const shownWords = source ? (sourceText.trim() ? sourceText.trim().split(/\s+/).length : 0) : words;
+
+  function toggleSource() {
+    const ed = editorRef.current;
+    if (!ed) return;
+    if (!source) {
+      setSourceText(bodyRef.current);
+      setSource(true);
+    } else {
+      ed.commands.setContent(bodyRef.current, { contentType: "markdown", emitUpdate: false });
+      tidyLoaded(ed);
+      setSource(false);
+      window.setTimeout(() => ed.commands.focus(), 0);
+    }
+  }
+  const toggleRef = useRef(toggleSource);
+  toggleRef.current = toggleSource;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "/") {
+        e.preventDefault();
+        toggleRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function onExportHtml() {
     try {
@@ -420,13 +453,25 @@ export default function Editor(props: Props) {
 
   return (
     <div className="editor">
+      {source ? (
+        <div className="toolbar">
+          <div className="toolbar-group">
+            <button className="active" title="Back to the formatted editor (⌘/)" onMouseDown={(e) => e.preventDefault()} onClick={toggleSource}>
+              MD
+            </button>
+          </div>
+          <span className="source-hint">Editing raw markdown</span>
+        </div>
+      ) : (
       <Toolbar
         editor={editor}
         onPickImage={() => fileInput.current?.click()}
         noteLinks={noteLinks(props.notes, noteDirOf(path))}
         onExportHtml={() => void onExportHtml()}
         onPrint={() => void onPrint()}
+        onToggleSource={toggleSource}
       />
+      )}
       <input
         ref={fileInput}
         type="file"
@@ -474,7 +519,22 @@ export default function Editor(props: Props) {
           ))}
         </datalist>
       </div>
-      <div className="editor-content" ref={scroller}>
+      {source && (
+        <div className="source-wrap">
+          <textarea
+            className="source"
+            autoFocus
+            spellCheck={props.spellcheck}
+            value={sourceText}
+            onChange={(e) => {
+              setSourceText(e.target.value);
+              bodyRef.current = e.target.value;
+              scheduleSave();
+            }}
+          />
+        </div>
+      )}
+      <div className="editor-content" ref={scroller} style={source ? { display: "none" } : undefined}>
         <EditorContent editor={editor} />
         <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
       </div>
@@ -494,7 +554,7 @@ export default function Editor(props: Props) {
         <NotePicker items={pickerItems} index={mentionRef.current.index} x={mention.x} y={mention.y} onPick={pickNote} onHover={setMentionIndex} />
       )}
       <div className={"status " + status}>
-        {words} {words === 1 ? "word" : "words"} · {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Save failed"}
+        {shownWords} {shownWords === 1 ? "word" : "words"} · {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Save failed"}
       </div>
     </div>
   );

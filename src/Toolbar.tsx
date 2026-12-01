@@ -16,12 +16,14 @@ export default function Toolbar({
   noteLinks,
   onExportHtml,
   onPrint,
+  onToggleSource,
 }: {
   editor: Editor;
   onPickImage: () => void;
   noteLinks: NoteLink[];
   onExportHtml: () => void;
   onPrint: () => void;
+  onToggleSource: () => void;
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
@@ -107,6 +109,7 @@ export default function Toolbar({
     [
       { label: "HTML", title: "Export this note as an HTML file", run: onExportHtml },
       { label: "PDF", title: "Print / save as PDF", run: onPrint },
+      { label: "MD", title: "Edit the raw markdown (⌘/)", run: onToggleSource },
     ],
   ];
 
