@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TreeNode } from "./lib/notes";
 import { isInside } from "./lib/fsops";
 import { buildLabelTree, collectLabels, flattenNotes, matchesLabel, type LabelNode } from "./lib/labels";
+import { searchNotes, type SearchResult } from "./lib/search";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import MoveDialog, { type MoveTarget } from "./MoveDialog";
 
@@ -49,13 +50,23 @@ function RenameInput({ initial, onCommit, onCancel }: { initial: string; onCommi
   );
 }
 
+type Dnd = {
+  dropTarget: string | null;
+  start: (node: TreeNode, e: React.DragEvent) => void;
+  end: () => void;
+  over: (dest: string, e: React.DragEvent) => void;
+  leave: (dest: string, e: React.DragEvent) => void;
+  drop: (dest: string, e: React.DragEvent) => void;
+};
+
 type NodeProps = {
   node: TreeNode;
   p: Props;
+  dnd: Dnd;
   onMenu: (e: React.MouseEvent, node: TreeNode) => void;
 };
 
-function NodeView({ node, p, onMenu }: NodeProps) {
+function NodeView({ node, p, dnd, onMenu }: NodeProps) {
   const [open, setOpen] = useState(true);
   const renaming = p.renamingPath === node.path;
 
@@ -79,6 +90,10 @@ function NodeView({ node, p, onMenu }: NodeProps) {
         onClick={() => !renaming && p.selected !== node.path && p.onSelect(node.path)}
         onDoubleClick={() => p.onRenameStart(node.path)}
         onContextMenu={(e) => onMenu(e, node)}
+        draggable={!renaming}
+        onDragStart={(e) => dnd.start(node, e)}
+        onDragEnd={dnd.end}
+        onDragOver={(e) => e.stopPropagation()} // a note is not a drop target (and must not fall through to top level)
       >
         {label}
       </div>
@@ -87,18 +102,29 @@ function NodeView({ node, p, onMenu }: NodeProps) {
   return (
     <div>
       <div
-        className="tree-item folder"
+        className={"tree-item folder" + (dnd.dropTarget === node.path ? " drop-target" : "")}
         onClick={() => !renaming && setOpen(!open)}
         onDoubleClick={() => p.onRenameStart(node.path)}
         onContextMenu={(e) => onMenu(e, node)}
+        draggable={!renaming}
+        onDragStart={(e) => dnd.start(node, e)}
+        onDragEnd={dnd.end}
+        onDragOver={(e) => dnd.over(node.path, e)}
+        onDragLeave={(e) => dnd.leave(node.path, e)}
+        onDrop={(e) => dnd.drop(node.path, e)}
       >
         <span className="chev">{open ? "▾" : "▸"}</span>
         <span className="name">{label}</span>
       </div>
       {open && (
-        <div className="tree-children">
+        <div
+          className="tree-children"
+          onDragOver={(e) => dnd.over(node.path, e)} // gaps between nested rows count as "inside this folder"
+          onDragLeave={(e) => dnd.leave(node.path, e)}
+          onDrop={(e) => dnd.drop(node.path, e)}
+        >
           {node.children.map((c) => (
-            <NodeView key={c.path} node={c} p={p} onMenu={onMenu} />
+            <NodeView key={c.path} node={c} p={p} dnd={dnd} onMenu={onMenu} />
           ))}
         </div>
       )}
@@ -135,6 +161,10 @@ export default function Sidebar(p: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode | null } | null>(null);
   const [moving, setMoving] = useState<TreeNode | null>(null);
   const [labelFilter, setLabelFilter] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [dragging, setDragging] = useState<TreeNode | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const rootName = p.rootPath.split(/[\\/]/).filter(Boolean).pop() ?? p.rootPath;
   const labels = useMemo(() => collectLabels(p.tree), [p.tree]);
@@ -143,6 +173,55 @@ export default function Sidebar(p: Props) {
     () => (labelFilter ? flattenNotes(p.tree).filter((n) => matchesLabel(n.labels, labelFilter)) : []),
     [p.tree, labelFilter]
   );
+
+  // Search: debounced; a counter drops results of outdated queries.
+  const searchSeq = useRef(0);
+  useEffect(() => {
+    const seq = ++searchSeq.current;
+    if (!query.trim()) {
+      setResults([]);
+      return;
+    }
+    const t = window.setTimeout(async () => {
+      const found = await searchNotes(p.tree, query, labelFilter);
+      if (seq === searchSeq.current) setResults(found);
+    }, 200);
+    return () => window.clearTimeout(t);
+  }, [query, p.tree, labelFilter]);
+
+  const parentOf = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
+  const canDrop = (dest: string) => !!dragging && dest !== parentOf(dragging.path) && !isInside(dest, dragging.path);
+  const dnd: Dnd = {
+    dropTarget,
+    start: (node, e) => {
+      e.dataTransfer.setData("text/plain", node.path); // WebKit needs data set for the drag to start
+      e.dataTransfer.effectAllowed = "move";
+      setDragging(node);
+    },
+    end: () => {
+      setDragging(null);
+      setDropTarget(null);
+    },
+    over: (dest, e) => {
+      e.stopPropagation();
+      if (!canDrop(dest)) return; // not preventing default = not a valid drop here
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      setDropTarget(dest);
+    },
+    leave: (dest, e) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+      setDropTarget((t) => (t === dest ? null : t));
+    },
+    drop: (dest, e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const node = dragging;
+      setDragging(null);
+      setDropTarget(null);
+      if (node && canDrop(dest)) p.onMove(node, dest);
+    },
+  };
 
   // a label that no note has anymore can't stay selected
   useEffect(() => {
@@ -177,7 +256,7 @@ export default function Sidebar(p: Props) {
   }
 
   function movePicks(node: TreeNode): MoveTarget[] {
-    const parent = node.path.replace(/[\\/][^\\/]*$/, "");
+    const parent = parentOf(node.path);
     const all: MoveTarget[] = [{ path: p.rootPath, label: `${rootName} (top level)` }, ...folderTargets(p.tree, p.rootPath)];
     return all.filter((t) => t.path !== parent && !isInside(t.path, node.path));
   }
@@ -192,8 +271,44 @@ export default function Sidebar(p: Props) {
         </div>
       </div>
 
-      <div className="tree">
-        {labelFilter ? (
+      <div className="search">
+        <input
+          value={query}
+          placeholder="Search notes…"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+        />
+        {query && <button onClick={() => setQuery("")} title="Clear search">✕</button>}
+      </div>
+
+      <div
+        className={"tree" + (dropTarget === p.rootPath ? " drop-root" : "")}
+        onDragOver={(e) => dnd.over(p.rootPath, e)}
+        onDragLeave={(e) => dnd.leave(p.rootPath, e)}
+        onDrop={(e) => dnd.drop(p.rootPath, e)}
+      >
+        {query.trim() ? (
+          <>
+            {labelFilter && (
+              <div className="filter-bar">
+                <span># {labelFilter}</span>
+                <button onClick={() => setLabelFilter(null)} title="Clear filter">✕</button>
+              </div>
+            )}
+            {results.length === 0 && <div className="empty">No matches.</div>}
+            {results.map(({ note, snippet }) => (
+              <div
+                key={note.path}
+                className={"result" + (p.selected === note.path ? " selected" : "")}
+                onClick={() => p.selected !== note.path && p.onSelect(note.path)}
+                onContextMenu={(e) => openMenu(e, note)}
+              >
+                <div className="result-title">{note.name}</div>
+                {snippet && <div className="result-snippet">{snippet}</div>}
+              </div>
+            ))}
+          </>
+        ) : labelFilter ? (
           <>
             <div className="filter-bar">
               <span># {labelFilter}</span>
@@ -215,7 +330,7 @@ export default function Sidebar(p: Props) {
           <>
             {p.tree.length === 0 && <div className="empty">Nothing here yet. Use ＋ Note or ＋ Folder.</div>}
             {p.tree.map((n) => (
-              <NodeView key={n.path} node={n} p={p} onMenu={openMenu} />
+              <NodeView key={n.path} node={n} p={p} dnd={dnd} onMenu={openMenu} />
             ))}
           </>
         )}

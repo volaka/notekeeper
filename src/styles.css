@@ -125,3 +125,16 @@ body { background: var(--bg); color: var(--text); }
 
 .tree-item.folder { display: flex; align-items: center; gap: 4px; }
 .tree-item.folder .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.search { position: relative; padding: 0 14px 8px; }
+.search input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 28px 6px 10px; font: inherit; font-size: 13px; outline: none; }
+.search input:focus { border-color: var(--indigo); }
+.search button { position: absolute; right: 20px; top: 3px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.result { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.result:hover { background: var(--panel-2); }
+.result.selected { background: rgba(123, 130, 240, 0.18); }
+.result-title { font-size: 14px; }
+.result-snippet { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+.tree-item.drop-target { background: rgba(123, 130, 240, 0.25); outline: 1px dashed var(--indigo); outline-offset: -1px; }
+.tree.drop-root { outline: 1px dashed var(--indigo); outline-offset: -3px; border-radius: 6px; }
