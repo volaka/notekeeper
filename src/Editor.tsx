@@ -14,6 +14,7 @@ import { noteDirOf, saveImage } from "./lib/assets";
 import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
 import { isNoteHref, isWebHref, relabelLinks, noteLinks, noteNameOfHref, relativeLink, resolveNoteHref } from "./lib/links";
 import { exportHtml } from "./lib/export";
+import { chipStyle, type LabelColors } from "./lib/labelColors";
 import { fuzzyFilter } from "./lib/fuzzy";
 import { ShortLinks, linkTitleProblems } from "./lib/ShortLinks";
 import { NoteMention, type MentionState } from "./lib/NoteMention";
@@ -38,6 +39,8 @@ type Props = {
   onExternalChange: () => void; // file changed on disk and there is nothing unsaved: reload it
   onGone: () => void; // file disappeared
   autosaveMs: number;
+  labelColors: LabelColors;
+  onLabelMenu: (label: string, x: number, y: number) => void;
   spellcheck: boolean;
   onOpenNoteLink: (href: string) => void; // ⌘-click on a link to another note
   onInfo: (message: string) => void;
@@ -444,7 +447,16 @@ export default function Editor(props: Props) {
       )}
       <div className="labelbar">
         {labels.map((l) => (
-          <span className="chip" key={l}>
+          <span
+            className="chip"
+            key={l}
+            style={chipStyle(l, props.labelColors)}
+            title="Right-click to change the color"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              props.onLabelMenu(l, e.clientX, e.clientY);
+            }}
+          >
             # {l}
             <button onClick={() => removeLabel(l)} title="Remove label">×</button>
           </span>

@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trashDays: null,
 };
 
-export type Config = { notesPath: string; lastNote?: string } & Partial<Settings>;
+export type Config = { notesPath: string; lastNote?: string; labelColors?: Record<string, string> } & Partial<Settings>;
 
 // ~/.config/notekeeper/config.json
 export async function configPaths() {
@@ -59,6 +59,12 @@ export function settingsFrom(raw: Record<string, unknown>): Settings {
   };
 }
 
+function labelColorsFrom(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (raw && typeof raw === "object") for (const [k, v] of Object.entries(raw)) if (typeof v === "string") out[k] = v;
+  return out;
+}
+
 export async function loadConfig(): Promise<Config | null> {
   const { file } = await configPaths();
   if (!(await exists(file))) return null;
@@ -68,6 +74,7 @@ export async function loadConfig(): Promise<Config | null> {
     return {
       notesPath: cfg.notesPath,
       lastNote: typeof cfg.lastNote === "string" ? cfg.lastNote : undefined,
+      labelColors: labelColorsFrom(cfg.labelColors),
       ...settingsFrom(cfg),
     };
   } catch {

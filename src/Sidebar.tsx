@@ -5,6 +5,7 @@ import { isInside } from "./lib/fsops";
 import { buildLabelTree, collectLabels, flattenNotes, matchesLabel, type LabelNode } from "./lib/labels";
 import { searchNotes, type SearchResult } from "./lib/search";
 import { formatDate, sortNotes, sortTree } from "./lib/sort";
+import { chipStyle, type LabelColors } from "./lib/labelColors";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import MoveDialog, { type MoveTarget } from "./MoveDialog";
 
@@ -26,6 +27,8 @@ type Props = {
   onSortChange: (mode: SortMode) => void;
   onTogglePin: (node: Extract<TreeNode, { kind: "note" }>) => void;
   onOpenSettings: () => void;
+  labelColors: LabelColors;
+  onLabelMenu: (label: string, x: number, y: number) => void;
 };
 
 function RenameInput({ initial, onCommit, onCancel }: { initial: string; onCommit: (v: string) => void; onCancel: () => void }) {
@@ -139,16 +142,34 @@ function NodeView({ node, p, dnd, onMenu }: NodeProps) {
   );
 }
 
-function LabelView({ node, active, onPick }: { node: LabelNode; active: string | null; onPick: (full: string) => void }) {
+type LabelViewProps = {
+  node: LabelNode;
+  active: string | null;
+  onPick: (full: string) => void;
+  colors: LabelColors;
+  onMenu: (label: string, x: number, y: number) => void;
+};
+
+function LabelView({ node, active, onPick, colors, onMenu }: LabelViewProps) {
   return (
     <div>
-      <div className={"tree-item label" + (active === node.full ? " selected" : "")} onClick={() => onPick(node.full)}>
+      <div
+        className={"tree-item label" + (active === node.full ? " selected" : "")}
+        style={chipStyle(node.full, colors)}
+        onClick={() => onPick(node.full)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onMenu(node.full, e.clientX, e.clientY);
+        }}
+        title="Right-click to change the color"
+      >
         # {node.name}
       </div>
       {node.children.length > 0 && (
         <div className="tree-children">
           {node.children.map((c) => (
-            <LabelView key={c.full} node={c} active={active} onPick={onPick} />
+            <LabelView key={c.full} node={c} active={active} onPick={onPick} colors={colors} onMenu={onMenu} />
           ))}
         </div>
       )}
@@ -321,7 +342,7 @@ export default function Sidebar(p: Props) {
         {query.trim() ? (
           <>
             {labelFilter && (
-              <div className="filter-bar">
+              <div className="filter-bar" style={chipStyle(labelFilter, p.labelColors)}>
                 <span># {labelFilter}</span>
                 <button onClick={() => setLabelFilter(null)} title="Clear filter">✕</button>
               </div>
@@ -341,7 +362,7 @@ export default function Sidebar(p: Props) {
           </>
         ) : labelFilter ? (
           <>
-            <div className="filter-bar">
+            <div className="filter-bar" style={chipStyle(labelFilter, p.labelColors)}>
               <span># {labelFilter}</span>
               <button onClick={() => setLabelFilter(null)} title="Clear filter">✕</button>
             </div>
@@ -387,7 +408,7 @@ export default function Sidebar(p: Props) {
         <div className="labels-section">
           <div className="section-title">Labels</div>
           {labelTree.map((n) => (
-            <LabelView key={n.full} node={n} active={labelFilter} onPick={(f) => setLabelFilter(labelFilter === f ? null : f)} />
+            <LabelView key={n.full} node={n} active={labelFilter} onPick={(f) => setLabelFilter(labelFilter === f ? null : f)} colors={p.labelColors} onMenu={p.onLabelMenu} />
           ))}
         </div>
       )}

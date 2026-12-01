@@ -11,6 +11,8 @@ import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, ty
 import { exportNotesZip } from "./lib/backup";
 import { linkTitleSettings } from "./lib/ShortLinks";
 import SettingsDialog from "./Settings";
+import LabelColorMenu from "./LabelColorMenu";
+import type { LabelColors } from "./lib/labelColors";
 import { autoEmptyTrash, createFolder, isInside, moveEntry, renameEntry, trashEntry } from "./lib/fsops";
 import { collectLabels, flattenNotes } from "./lib/labels";
 import { resolveNoteHref } from "./lib/links";
@@ -29,6 +31,8 @@ export default function App() {
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [labelColors, setLabelColors] = useState<LabelColors>({});
+  const [labelMenu, setLabelMenu] = useState<{ label: string; x: number; y: number } | null>(null);
   const [configFile, setConfigFile] = useState("");
   const sort = settings.sort;
   const [trashOpen, setTrashOpen] = useState(false);
@@ -90,6 +94,7 @@ export default function App() {
           if (await exists(cfg.notesPath)) {
             cfgRef.current = cfg;
             setSettings(settingsFrom(cfg as unknown as Record<string, unknown>));
+            setLabelColors(cfg.labelColors ?? {});
             setNotesPath(cfg.notesPath);
             await refresh(cfg.notesPath);
             if (cfg.trashDays) await autoEmptyTrash(cfg.notesPath, cfg.trashDays).catch(() => {});
@@ -163,7 +168,7 @@ export default function App() {
       await flush();
       // Picking the folder is the user's grant: allow file access to it.
       await invoke("allow_notes_dir", { path: dir });
-      cfgRef.current = { notesPath: dir, ...settings };
+      cfgRef.current = { notesPath: dir, ...settings, labelColors };
       await saveConfig(cfgRef.current);
       setMessage(undefined);
       select(null);
@@ -245,6 +250,16 @@ export default function App() {
     setSettings((prev) => ({ ...prev, ...patch }));
     void persist(patch);
     if (patch.trashDays && notesPath) void autoEmptyTrash(notesPath, patch.trashDays).catch(() => {});
+  }
+
+  function pickLabelColor(color: string | null) {
+    if (!labelMenu) return;
+    const next = { ...labelColors };
+    if (color) next[labelMenu.label] = color;
+    else delete next[labelMenu.label];
+    setLabelColors(next);
+    void persist({ labelColors: next });
+    setLabelMenu(null);
   }
 
   function onSortChange(mode: SortMode) {
@@ -348,6 +363,8 @@ export default function App() {
         onSortChange={onSortChange}
         onTogglePin={onTogglePin}
         onOpenSettings={() => setSettingsOpen(true)}
+        labelColors={labelColors}
+        onLabelMenu={(label, x, y) => setLabelMenu({ label, x, y })}
       />
       <main className="main">
         {selected && note ? (
@@ -364,6 +381,8 @@ export default function App() {
             onExternalChange={reloadSelected}
             onGone={onGone}
             autosaveMs={settings.autosaveMs}
+            labelColors={labelColors}
+            onLabelMenu={(label, x, y) => setLabelMenu({ label, x, y })}
             spellcheck={settings.spellcheck}
             onOpenNoteLink={onOpenNoteLink}
             onInfo={showInfo}
@@ -373,6 +392,16 @@ export default function App() {
           <div className="placeholder">Select a note or create a new one.  (⌘N)</div>
         )}
       </main>
+      {labelMenu && (
+        <LabelColorMenu
+          label={labelMenu.label}
+          x={labelMenu.x}
+          y={labelMenu.y}
+          colors={labelColors}
+          onPick={pickLabelColor}
+          onClose={() => setLabelMenu(null)}
+        />
+      )}
       {settingsOpen && (
         <SettingsDialog
           settings={settings}
