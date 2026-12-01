@@ -4,6 +4,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import Toolbar from "./Toolbar";
 import TableControls from "./TableControls";
@@ -403,6 +404,15 @@ export default function Editor(props: Props) {
     }
   }
 
+  // The webview's own print dialog (window.print() does nothing in the macOS webview); "PDF" is in that dialog.
+  async function onPrint() {
+    try {
+      await invoke("plugin:webview|print");
+    } catch (e) {
+      cb.current.onError(`Could not open the print dialog: ${e}. You can still use the HTML export.`);
+    }
+  }
+
   if (!editor) return null;
 
   return (
@@ -412,7 +422,7 @@ export default function Editor(props: Props) {
         onPickImage={() => fileInput.current?.click()}
         noteLinks={noteLinks(props.notes, noteDirOf(path))}
         onExportHtml={() => void onExportHtml()}
-        onPrint={() => window.print()}
+        onPrint={() => void onPrint()}
       />
       <input
         ref={fileInput}
