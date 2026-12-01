@@ -1,0 +1,9 @@
+[tools]
+node = "latest"
+rust = "latest"
+
+[env]
+# Keep npm state inside the repo instead of ~/.npm
+NPM_CONFIG_CACHE = "{{config_root}}/.npm-cache"
+NPM_CONFIG_PREFIX = "{{config_root}}/.npm-global"
+_.path = ["{{config_root}}/.npm-global/bin", "{{config_root}}/node_modules/.bin"]

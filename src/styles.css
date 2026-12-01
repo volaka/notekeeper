@@ -1,0 +1,93 @@
+:root {
+  --bg: #141517;        /* soft black */
+  --panel: #1d1f22;     /* dark grey */
+  --panel-2: #26292d;
+  --border: #33363b;
+  --text: #e4e5e7;
+  --muted: #8b8f96;
+  --indigo: #7b82f0;
+  --olive: #8a9a5b;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); }
+.app { height: 100%; display: flex; }
+.main { flex: 1; min-width: 0; }
+.editor { display: flex; flex-direction: column; height: 100%; }
+
+.toolbar {
+  display: flex; gap: 14px; padding: 8px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.toolbar-group { display: flex; gap: 2px; }
+.toolbar-group + .toolbar-group { padding-left: 14px; border-left: 1px solid var(--border); }
+.toolbar button {
+  min-width: 32px; height: 30px; padding: 0 8px;
+  background: transparent; color: var(--muted);
+  border: 0; border-radius: 6px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.toolbar button:hover { background: var(--panel-2); color: var(--text); }
+.toolbar button.active { background: var(--indigo); color: #fff; }
+
+.editor-content { flex: 1; overflow-y: auto; }
+.tiptap {
+  max-width: 760px; margin: 0 auto; padding: 40px 32px 120px;
+  outline: none; line-height: 1.7; font-size: 16px;
+}
+.tiptap h1, .tiptap h2, .tiptap h3 { line-height: 1.25; margin: 1.4em 0 0.5em; }
+.tiptap h1 { font-size: 2em; }
+.tiptap h2 { font-size: 1.5em; }
+.tiptap h3 { font-size: 1.2em; color: var(--indigo); }
+.tiptap p { margin: 0.6em 0; }
+.tiptap a { color: var(--indigo); }
+.tiptap code {
+  background: var(--panel-2); color: var(--olive);
+  padding: 2px 6px; border-radius: 4px; font-size: 0.9em;
+}
+.tiptap pre {
+  background: var(--panel); border: 1px solid var(--border);
+  padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+}
+.tiptap pre code { background: none; padding: 0; color: var(--text); }
+.tiptap blockquote {
+  margin: 1em 0; padding-left: 16px; color: var(--muted);
+  border-left: 3px solid var(--olive);
+}
+.tiptap hr { border: 0; border-top: 1px solid var(--border); margin: 1.5em 0; }
+.tiptap ul, .tiptap ol { padding-left: 1.5em; }
+.tiptap ::selection { background: rgba(123, 130, 240, 0.35); }
+
+.sidebar {
+  width: 260px; flex-shrink: 0; display: flex; flex-direction: column;
+  background: var(--panel); border-right: 1px solid var(--border);
+}
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; }
+.root-name { font-weight: 600; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-head button {
+  width: 28px; height: 28px; border: 0; border-radius: 6px; cursor: pointer;
+  background: var(--panel-2); color: var(--text); font-size: 16px;
+}
+.sidebar-head button:hover { background: var(--indigo); color: #fff; }
+.tree { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.tree-item { padding: 5px 8px; border-radius: 6px; font-size: 14px; cursor: pointer; user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree-item:hover { background: var(--panel-2); }
+.tree-item.folder { color: var(--muted); }
+.tree-item.note.selected { background: rgba(123, 130, 240, 0.18); color: var(--text); }
+.tree-children { padding-left: 14px; }
+.chev { display: inline-block; width: 12px; }
+.empty { color: var(--muted); font-size: 13px; padding: 8px; }
+.sidebar .link { background: none; border: 0; border-top: 1px solid var(--border); color: var(--muted); padding: 10px 14px; text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
+.sidebar .link:hover { color: var(--text); }
+
+.placeholder { height: 100%; display: grid; place-items: center; color: var(--muted); }
+.status { position: fixed; right: 16px; bottom: 10px; font-size: 12px; color: var(--muted); }
+.status.saved { color: var(--olive); }
+.status.error { color: #e07a7a; }
+
+.welcome { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px; }
+.welcome p { color: var(--muted); margin: 0; max-width: 420px; }
+.welcome .warn { color: #e0b46a; }
+.welcome .primary { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 8px; background: var(--indigo); color: #fff; font: inherit; cursor: pointer; }
+.welcome .primary:hover { filter: brightness(1.1); }
