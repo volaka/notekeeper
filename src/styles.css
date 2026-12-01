@@ -230,12 +230,12 @@ body { background: var(--bg); color: var(--text); }
 }
 
 /* links to other notes: a small chip with the note name */
-.tiptap a[href$=".md"]:not([href*=":"]) {
+.tiptap a[href$=".md"]:not([href*=":"]), .tiptap a[href^="http"] {
   display: inline; padding: 1px 8px 2px; border-radius: 6px; text-decoration: none; cursor: pointer;
   color: var(--indigo); background: rgba(123, 130, 240, 0.14); border: 1px solid rgba(123, 130, 240, 0.28);
   box-decoration-break: clone; -webkit-box-decoration-break: clone;
 }
-.tiptap a[href$=".md"]:not([href*=":"]):hover { background: rgba(123, 130, 240, 0.26); }
+.tiptap a[href$=".md"]:not([href*=":"]):hover, .tiptap a[href^="http"]:hover { background: rgba(123, 130, 240, 0.26); }
 
 /* "@" note search popup */
 .picker {
@@ -262,3 +262,5 @@ body { background: var(--bg); color: var(--text); }
 .preview-body .tiptap > :first-child { margin-top: 0; }
 .preview-body .tiptap h1 { font-size: 1.25em; } .preview-body .tiptap h2 { font-size: 1.15em; } .preview-body .tiptap h3 { font-size: 1.05em; }
 .preview-body .tiptap img { max-width: 100%; max-height: 90px; object-fit: cover; border-radius: 4px; }
+.tiptap a[href^="http"]::after { content: " ↗"; font-size: 0.8em; opacity: 0.7; }
+.preview-hint { color: var(--muted); }

@@ -52,13 +52,39 @@ export function noteNameOfHref(href: string): string {
   return name.replace(/\.md$/i, "");
 }
 
-// Links to notes whose text is just the path (typed by hand, or from older versions) show the note name instead.
+export const isWebHref = (href: string) => /^https?:\/\//i.test(href);
+
+// Short text for a web address: "auth0.com/docs/…/react-native" (host, first path part, last path part).
+export function webLabel(href: string): string {
+  try {
+    const u = new URL(href);
+    const host = u.hostname.replace(/^www\./, "");
+    const segs = u.pathname.split("/").filter(Boolean).map((p) => {
+      try {
+        return decodeURIComponent(p);
+      } catch {
+        return p;
+      }
+    });
+    const label = segs.length === 0 ? host : segs.length <= 2 ? `${host}/${segs.join("/")}` : `${host}/…/${segs[segs.length - 1]}`;
+    return label.length > 48 ? label.slice(0, 47) + "…" : label;
+  } catch {
+    return href;
+  }
+}
+
+// What a link shows instead of its raw address: the note name, or the short web label. null = leave as is.
+export function linkLabel(href: string): string | null {
+  return isNoteHref(href) ? noteNameOfHref(href) : isWebHref(href) ? webLabel(href) : null;
+}
+
+// Links whose text is just the address (pasted, typed by hand, older versions) show the label instead.
 // Returns null when nothing needed changing.
-export function nameNoteLinks(doc: PMJson): PMJson | null {
+export function relabelLinks(doc: PMJson): PMJson | null {
   let changed = false;
   const fix = (node: PMJson): PMJson => {
     const href = node.type === "text" ? node.marks?.find((m) => m.type === "link")?.attrs?.href : undefined;
-    if (href && isNoteHref(href) && node.text) {
+    if (href && linkLabel(href) && node.text) {
       let decoded = href;
       try {
         decoded = decodeURIComponent(href);
@@ -67,7 +93,7 @@ export function nameNoteLinks(doc: PMJson): PMJson | null {
       }
       if (node.text === href || node.text === decoded) {
         changed = true;
-        return { ...node, text: noteNameOfHref(href) };
+        return { ...node, text: linkLabel(href)! };
       }
     }
     return node.content ? { ...node, content: node.content.map(fix) } : node;

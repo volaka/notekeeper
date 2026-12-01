@@ -11,9 +11,10 @@ import { labelsOf, mtimeOf, readNote, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
 import { noteDirOf, saveImage } from "./lib/assets";
 import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
-import { isNoteHref, nameNoteLinks, noteLinks, noteNameOfHref, relativeLink, resolveNoteHref } from "./lib/links";
+import { isNoteHref, isWebHref, relabelLinks, noteLinks, noteNameOfHref, relativeLink, resolveNoteHref } from "./lib/links";
 import { exportHtml } from "./lib/export";
 import { fuzzyFilter } from "./lib/fuzzy";
+import { ShortLinks } from "./lib/ShortLinks";
 import { NoteMention, type MentionState } from "./lib/NoteMention";
 import NotePreview, { type PreviewData } from "./NotePreview";
 import NotePicker, { type PickerItem } from "./NotePicker";
@@ -117,6 +118,12 @@ export default function Editor(props: Props) {
 
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
 
+  // a note link switches to that note, a web link opens in the browser
+  function openLink(href: string) {
+    if (isNoteHref(href)) cb.current.onOpenNoteLink(href);
+    else openUrl(href).catch((e) => cb.current.onError(`Could not open the link: ${e}`));
+  }
+
   function handleFiles(files: FileList | null | undefined): boolean {
     const images = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
     if (images.length === 0) return false;
@@ -144,6 +151,7 @@ export default function Editor(props: Props) {
       TableHeader,
       TableCell,
       NoteImage(noteDirOf(path)),
+      ShortLinks,
       NoteMention({
         onChange: (st) => {
           if (!st) dismissedAt.current = -1;
@@ -164,7 +172,7 @@ export default function Editor(props: Props) {
     onCreate: ({ editor: e }) => {
       const json = e.getJSON();
       const wrapped = wrapLooseImages(json);
-      const fixed = nameNoteLinks(wrapped ?? json) ?? wrapped;
+      const fixed = relabelLinks(wrapped ?? json) ?? wrapped;
       if (fixed) e.commands.setContent(fixed, { emitUpdate: false });
     },
     onUpdate: ({ editor: e }) => {
@@ -180,17 +188,18 @@ export default function Editor(props: Props) {
           if (!a) return false;
           event.preventDefault(); // never navigate the app window
           const href = a.getAttribute("href");
-          if (href && isNoteHref(href)) {
-            if (event.metaKey || event.ctrlKey) return void cb.current.onOpenNoteLink(href);
+          const isNote = !!href && isNoteHref(href);
+          if (href && (isNote || isWebHref(href))) {
+            if (event.metaKey || event.ctrlKey) return void openLink(href);
             const key = view.posAtDOM(a, 0);
             if (linkPopRef.current?.key === key) {
-              // second click on the same link: go to the note
+              // second click on the same link: go there
               setLinkPop(null);
-              cb.current.onOpenNoteLink(href);
+              openLink(href);
               return false;
             }
             const r = a.getBoundingClientRect();
-            const abs = resolveNoteHref(noteDirOf(path), href, cb.current.rootPath);
+            const abs = isNote ? resolveNoteHref(noteDirOf(path), href, cb.current.rootPath) : null;
             setLinkPop({ key, href, abs, x: r.left, y: r.bottom });
           } else if (href && (event.metaKey || event.ctrlKey)) {
             openUrl(href).catch((e) => cb.current.onError(`Could not open the link: ${e}`));
@@ -282,19 +291,28 @@ export default function Editor(props: Props) {
 
   useEffect(() => {
     if (!linkPop) return setPreview(null);
+    if (isWebHref(linkPop.href)) {
+      let host = linkPop.href;
+      try {
+        host = new URL(linkPop.href).hostname.replace(/^www\./, "");
+      } catch {
+        /* show the address */
+      }
+      return setPreview({ kind: "web", title: host, fullPath: linkPop.href, dir: "", markdown: null, missing: false });
+    }
     const title = noteNameOfHref(linkPop.href);
     const fullPath = linkPop.abs ?? decodeURI(linkPop.href);
     const dir = linkPop.abs ? noteDirOf(linkPop.abs) : "";
-    if (!linkPop.abs) return setPreview({ title, fullPath, dir, markdown: null, missing: true });
-    setPreview({ title, fullPath, dir, markdown: null, missing: false });
+    if (!linkPop.abs) return setPreview({ kind: "note", title, fullPath, dir, markdown: null, missing: true });
+    setPreview({ kind: "note", title, fullPath, dir, markdown: null, missing: false });
     let alive = true;
     readNote(linkPop.abs)
       .then((n) => {
         if (!alive) return;
         const md = n.body.trim();
-        setPreview({ title, fullPath, dir, markdown: md.length > 2500 ? md.slice(0, 2500) : md, missing: false });
+        setPreview({ kind: "note", title, fullPath, dir, markdown: md.length > 2500 ? md.slice(0, 2500) : md, missing: false });
       })
-      .catch(() => alive && setPreview({ title, fullPath, dir, markdown: null, missing: true }));
+      .catch(() => alive && setPreview({ kind: "note", title, fullPath, dir, markdown: null, missing: true }));
     return () => {
       alive = false;
     };
@@ -430,7 +448,7 @@ export default function Editor(props: Props) {
           onClose={() => setLinkPop(null)}
           onOpen={() => {
             setLinkPop(null);
-            cb.current.onOpenNoteLink(linkPop.href);
+            openLink(linkPop.href);
           }}
         />
       )}
