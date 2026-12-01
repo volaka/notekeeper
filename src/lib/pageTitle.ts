@@ -17,13 +17,14 @@ export function titleFromHtml(html: string): string | null {
   return t ? clean(t[1]) : null;
 }
 
-// The page title of a web address, or null (offline, not a web page, no title, too slow).
+// The page title of a web address; null when the page has none or is not a web page. Throws when it can't be reached.
 export async function fetchPageTitle(url: string): Promise<string | null> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ctl.signal, headers: { Accept: "text/html" } });
-    if (!res.ok || !(res.headers.get("content-type") ?? "").toLowerCase().includes("html") || !res.body) return null;
+    if (!res.ok) throw new Error(`the site answered HTTP ${res.status}`);
+    if (!(res.headers.get("content-type") ?? "").toLowerCase().includes("html") || !res.body) return null;
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let html = "";
@@ -37,8 +38,8 @@ export async function fetchPageTitle(url: string): Promise<string | null> {
     }
     void reader.cancel().catch(() => {});
     return titleFromHtml(html);
-  } catch {
-    return null;
+  } catch (e) {
+    throw ctl.signal.aborted ? new Error("the site took too long to answer") : e;
   } finally {
     clearTimeout(timer);
   }

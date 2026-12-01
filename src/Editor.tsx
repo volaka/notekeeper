@@ -14,7 +14,7 @@ import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
 import { isNoteHref, isWebHref, relabelLinks, noteLinks, noteNameOfHref, relativeLink, resolveNoteHref } from "./lib/links";
 import { exportHtml } from "./lib/export";
 import { fuzzyFilter } from "./lib/fuzzy";
-import { ShortLinks } from "./lib/ShortLinks";
+import { ShortLinks, linkTitleProblems } from "./lib/ShortLinks";
 import { NoteMention, type MentionState } from "./lib/NoteMention";
 import NotePreview, { type PreviewData } from "./NotePreview";
 import NotePicker, { type PickerItem } from "./NotePicker";
@@ -234,6 +234,13 @@ export default function Editor(props: Props) {
   }
   const checkRef = useRef(checkDisk);
   checkRef.current = checkDisk;
+
+  useEffect(() => {
+    linkTitleProblems.handler = (m) => cb.current.onError(m);
+    return () => {
+      linkTitleProblems.handler = null;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;

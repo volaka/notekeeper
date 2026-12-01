@@ -36,6 +36,9 @@ const isRaw = (f: Found) => f.text === f.href || f.text === decode(f.href);
 const titles = new Map<string, string | null>();
 const pending = new Set<string>();
 
+// Editor sets this so a real failure (offline, blocked, plugin missing) is shown once instead of staying silent.
+export const linkTitleProblems: { handler: ((message: string) => void) | null; reported: boolean } = { handler: null, reported: false };
+
 // A link whose text is its own address becomes a short label ("auth0.com/…/react-native") and,
 // when the page can be reached, the title of the web page. Links with text you wrote are never touched.
 export const ShortLinks = Extension.create({
@@ -75,11 +78,21 @@ export const ShortLinks = Extension.create({
               if (titles.has(f.href)) ready ||= !!titles.get(f.href);
               else if (!pending.has(f.href)) {
                 pending.add(f.href);
-                void fetchPageTitle(f.href).then((t) => {
-                  pending.delete(f.href);
-                  titles.set(f.href, t);
-                  if (alive && t) applyTitles(view);
-                });
+                void fetchPageTitle(f.href)
+                  .then((t) => {
+                    pending.delete(f.href);
+                    titles.set(f.href, t);
+                    if (alive && t) applyTitles(view);
+                  })
+                  .catch((e) => {
+                    pending.delete(f.href);
+                    titles.set(f.href, null);
+                    console.warn("page title:", f.href, e);
+                    if (!linkTitleProblems.reported) {
+                      linkTitleProblems.reported = true;
+                      linkTitleProblems.handler?.(`Could not read the page title of ${webLabel(f.href)}: ${e instanceof Error ? e.message : e}`);
+                    }
+                  });
               }
             }
             if (ready) setTimeout(() => alive && applyTitles(view), 0);
