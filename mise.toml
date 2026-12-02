@@ -1,6 +1,6 @@
 [tools]
-node = "latest"
-rust = "latest"
+node = "26" # the major this project was built with; package.json needs >=22.12
+rust = "1.100.1"
 
 [env]
 # Keep npm state inside the repo instead of ~/.npm

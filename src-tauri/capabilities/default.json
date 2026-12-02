@@ -10,7 +10,6 @@
     "core:window:allow-destroy",
     "core:webview:allow-print",
     "dialog:allow-ask",
-    "dialog:allow-open",
     "dialog:allow-save",
     "fs:allow-exists",
     "fs:allow-mkdir",

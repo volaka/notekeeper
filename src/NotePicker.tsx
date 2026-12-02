@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { NoteIcon } from "./Icons";
 
 export type PickerItem = { path: string; name: string; folder: string };
 
@@ -33,6 +34,7 @@ export default function NotePicker({
           onMouseEnter={() => onHover(i)}
           onClick={() => onPick(it)}
         >
+          <NoteIcon />
           <span className="picker-name">{it.name}</span>
           {it.folder && <span className="picker-folder">{it.folder}</span>}
         </div>

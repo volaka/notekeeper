@@ -1,5 +1,6 @@
 import { homeDir, join } from "@tauri-apps/api/path";
-import { exists, mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { exists, mkdir, readTextFile } from "@tauri-apps/plugin-fs";
+import { writeTextAtomic } from "./atomic";
 
 export type SortMode = "name" | "modified";
 export type Theme = "dark" | "light";
@@ -13,7 +14,7 @@ export type Settings = {
   fontSize: number; // px
   width: EditorWidth;
   autosaveMs: number;
-  linkTitles: boolean; // fetch web page titles for pasted links
+  linkTitles: boolean; // fetch web page titles for pasted links (off by default: it goes online)
   spellcheck: boolean;
   sort: SortMode;
   trashDays: number | null; // null = never empty the trash automatically
@@ -25,7 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: 16,
   width: "normal",
   autosaveMs: 800,
-  linkTitles: true,
+  linkTitles: false,
   spellcheck: true,
   sort: "name",
   trashDays: null,
@@ -86,5 +87,5 @@ export async function loadConfig(): Promise<Config | null> {
 export async function saveConfig(cfg: Config): Promise<void> {
   const { dir, file } = await configPaths();
   await mkdir(dir, { recursive: true });
-  await writeTextFile(file, JSON.stringify(cfg, null, 2) + "\n");
+  await writeTextAtomic(file, JSON.stringify(cfg, null, 2) + "\n");
 }

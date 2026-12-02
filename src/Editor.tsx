@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
@@ -6,14 +6,17 @@ import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { ask } from "@tauri-apps/plugin-dialog";
 import Toolbar from "./Toolbar";
 import TableControls from "./TableControls";
 import { labelsOf, mtimeOf, readNote, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
+import { displayName, isLabelId, type Registry } from "./lib/labelRegistry";
 import { noteDirOf, saveImage } from "./lib/assets";
 import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
 import { isNoteHref, isWebHref, relabelLinks, noteLinks, noteNameOfHref, relativeLink, resolveNoteHref } from "./lib/links";
 import { exportHtml } from "./lib/export";
+import { editorWouldRewrite } from "./lib/markdown";
 import { chipStyle, type LabelColors } from "./lib/labelColors";
 import { findBacklinks } from "./lib/backlinks";
 import { fuzzyFilter } from "./lib/fuzzy";
@@ -22,6 +25,10 @@ import { NoteMention, type MentionState } from "./lib/NoteMention";
 import NotePreview, { type PreviewData } from "./NotePreview";
 import NotePicker, { type PickerItem } from "./NotePicker";
 import { noteBaseOf } from "./lib/assets";
+import { exists } from "@tauri-apps/plugin-fs";
+import AttachmentViewer from "./AttachmentViewer";
+import { isAttachmentHref, isPdfHref } from "./lib/attachmentNames";
+import { deleteAttachment, saveAttachment } from "./lib/attachments";
 import type { NoteNode } from "./lib/labels";
 
 const POLL_MS = 2000;
@@ -32,6 +39,8 @@ type Props = {
   path: string;
   note: Note;
   allLabels: string[];
+  registry: Registry;
+  labelIds: (names: string[]) => Promise<Map<string, string>>;
   rootPath: string;
   notes: NoteNode[]; // all notes, for the "link to a note" suggestions
   // App calls this (through the ref) before renaming/moving/deleting, so no save lands on a stale path
@@ -42,6 +51,7 @@ type Props = {
   onExternalChange: () => void; // file changed on disk and there is nothing unsaved: reload it
   onGone: () => void; // file disappeared
   autosaveMs: number;
+  locked: boolean; // read-only while the app renames, moves or deletes files
   onOpenPath: (path: string) => void; // open another note (backlinks)
   labelColors: LabelColors;
   onLabelMenu: (label: string, x: number, y: number) => void;
@@ -61,8 +71,10 @@ export default function Editor(props: Props) {
   // raw markdown view: the textarea edits the same text that is saved
   const [backlinks, setBacklinks] = useState<NoteNode[]>([]);
   const [backlinksOpen, setBacklinksOpen] = useState(rememberBacklinksOpen);
-  const [source, setSource] = useState(false);
-  const [sourceText, setSourceText] = useState("");
+  // a note with HTML, footnotes or reference links opens as raw markdown: the formatted editor would rewrite it
+  const [source, setSource] = useState(() => editorWouldRewrite(note.body));
+  const [sourceText, setSourceText] = useState(note.body);
+  const sourceWarning = useMemo(() => source && editorWouldRewrite(sourceText), [source, sourceText]);
   // "@" note search
   const [mention, setMention] = useState<MentionState | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
@@ -87,6 +99,10 @@ export default function Editor(props: Props) {
   const persistedLabels = useRef(JSON.stringify(labels));
   const knownMtime = useRef<number | null>(null); // mtime of the file as we last read/wrote it
   const fileInput = useRef<HTMLInputElement>(null);
+  const attachInput = useRef<HTMLInputElement>(null);
+  const [viewing, setViewing] = useState<string | null>(null); // PDF open in the preview
+  const seenAttachments = useRef(new Set<string>()); // links this note has had since it was opened
+  const [removed, setRemoved] = useState<string[]>([]); // ...that are gone now: ask about their files
   const scroller = useRef<HTMLDivElement>(null);
 
   async function doSave() {
@@ -98,6 +114,17 @@ export default function Editor(props: Props) {
     if (!dirty.current || conflictRef.current) return;
     dirty.current = false;
     saving.current = true;
+    // newly added (or hand-typed) names become IDs
+    const names = labelsRef.current.filter((r) => !isLabelId(r));
+    if (names.length > 0) {
+      try {
+        const ids = await cb.current.labelIds(names);
+        labelsRef.current = [...new Set(labelsRef.current.map((r) => ids.get(r) ?? r))];
+        setLabels(labelsRef.current);
+      } catch (e) {
+        cb.current.onError(e instanceof Error ? e.message : String(e)); // the note is still saved, with the names
+      }
+    }
     const frontmatter = { ...note.frontmatter };
     if (labelsRef.current.length > 0) frontmatter.labels = labelsRef.current;
     else delete frontmatter.labels;
@@ -138,20 +165,82 @@ export default function Editor(props: Props) {
     else openUrl(href).catch((e) => cb.current.onError(`Could not open the link: ${e}`));
   }
 
+  // images are shown in the note; any other file becomes an attachment link
   function handleFiles(files: FileList | null | undefined): boolean {
-    const images = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
-    if (images.length === 0) return false;
+    const list = Array.from(files ?? []);
+    if (list.length === 0) return false;
     void (async () => {
-      try {
-        for (const f of images) {
-          const src = await saveImage(path, f);
-          editorRef.current?.chain().focus().setImage({ src, alt: "" }).run();
+      for (const f of list) {
+        try {
+          if (f.type.startsWith("image/")) {
+            const src = await saveImage(path, f);
+            editorRef.current?.chain().focus().setImage({ src, alt: "" }).run();
+          } else {
+            const { name, href } = await saveAttachment(path, f);
+            editorRef.current
+              ?.chain()
+              .focus()
+              .insertContent([{ type: "text", text: name, marks: [{ type: "link", attrs: { href } }] }, { type: "text", text: " " }])
+              .run();
+          }
+        } catch (e) {
+          cb.current.onError(`Could not add “${f.name}”: ${e}`);
         }
-      } catch (e) {
-        cb.current.onError(`Could not add the image: ${e}`);
       }
     })();
     return true;
+  }
+
+  const attachmentPath = (href: string) => resolveNoteHref(noteDirOf(path), href, cb.current.rootPath);
+
+  async function openAttachment(href: string, inDefaultApp: boolean) {
+    const abs = attachmentPath(href);
+    if (!abs || !(await exists(abs))) return cb.current.onError("That attached file no longer exists.");
+    if (!inDefaultApp && isPdfHref(href)) setViewing(abs);
+    else await openInApp(abs);
+  }
+
+  async function openInApp(abs: string) {
+    try {
+      await invoke("open_attachment", { path: abs });
+    } catch (e) {
+      cb.current.onError(`Could not open the file: ${e}`);
+    }
+  }
+
+  function attachmentsIn(e: NonNullable<typeof editorRef.current>) {
+    const found = new Set<string>();
+    e.state.doc.descendants((node) => {
+      for (const m of node.marks) if (m.type.name === "link" && isAttachmentHref(m.attrs.href ?? "")) found.add(m.attrs.href);
+    });
+    return found;
+  }
+
+  function trackAttachments(e: NonNullable<typeof editorRef.current>) {
+    const now = attachmentsIn(e);
+    now.forEach((h) => seenAttachments.current.add(h));
+    const gone = [...seenAttachments.current].filter((h) => !now.has(h));
+    setRemoved((prev) => (prev.join("\n") === gone.join("\n") ? prev : gone));
+  }
+
+  function keepFile(href: string) {
+    seenAttachments.current.delete(href);
+    setRemoved((prev) => prev.filter((h) => h !== href));
+  }
+
+  async function deleteFile(href: string) {
+    try {
+      await saveRef.current(); // the notes on disk must be current before checking who still links to the file
+      if (dirty.current || conflictRef.current) throw new Error("this note is not saved yet");
+      const abs = attachmentPath(href);
+      if (abs) {
+        const others = cb.current.notes.map((n) => n.path).filter((p) => p !== path);
+        if (!(await deleteAttachment(abs, href, [path, ...others]))) cb.current.onInfo("The file was kept: a note still links to it.");
+      }
+      keepFile(href);
+    } catch (e) {
+      cb.current.onError(`Could not delete the file: ${e instanceof Error ? e.message : e}`);
+    }
   }
 
   const extensions = useMemo(
@@ -191,8 +280,12 @@ export default function Editor(props: Props) {
     extensions,
     content: note.body,
     contentType: "markdown",
-    onCreate: ({ editor: e }) => tidyLoaded(e),
+    onCreate: ({ editor: e }) => {
+      tidyLoaded(e);
+      attachmentsIn(e).forEach((h) => seenAttachments.current.add(h));
+    },
     onUpdate: ({ editor: e }) => {
+      trackAttachments(e);
       bodyRef.current = e.getMarkdown();
       scheduleSave();
     },
@@ -205,6 +298,10 @@ export default function Editor(props: Props) {
           if (!a) return false;
           event.preventDefault(); // never navigate the app window
           const href = a.getAttribute("href");
+          if (href && isAttachmentHref(href)) {
+            void openAttachment(href, event.metaKey || event.ctrlKey);
+            return false;
+          }
           const isNote = !!href && isNoteHref(href);
           if (href && (isNote || isWebHref(href))) {
             if (event.metaKey || event.ctrlKey) return void openLink(href);
@@ -227,6 +324,10 @@ export default function Editor(props: Props) {
     },
   });
   editorRef.current = editor;
+
+  useLayoutEffect(() => {
+    editor?.setEditable(!props.locked, false); // false: this is not an edit, nothing to save
+  }, [editor, props.locked]);
 
   useEffect(() => {
     try {
@@ -309,7 +410,7 @@ export default function Editor(props: Props) {
   function addLabel() {
     const l = normalizeLabel(labelInput);
     setLabelInput("");
-    if (!l || labelsRef.current.includes(l)) return;
+    if (!l || labelsRef.current.some((r) => displayName(cb.current.registry, r) === l)) return;
     labelsRef.current = [...labelsRef.current, l];
     setLabels(labelsRef.current);
     scheduleSave();
@@ -425,13 +526,22 @@ export default function Editor(props: Props) {
     };
   }, [props.notes, path]);
 
-  function toggleSource() {
+  async function toggleSource() {
     const ed = editorRef.current;
     if (!ed) return;
     if (!source) {
       setSourceText(bodyRef.current);
       setSource(true);
     } else {
+      if (
+        editorWouldRewrite(bodyRef.current) &&
+        !(await ask("This note has HTML, footnotes or reference-style links. The formatted editor rewrites them the next time you edit the note. Switch anyway?", {
+          title: "Switch to the formatted editor",
+          kind: "warning",
+        }))
+      ) {
+        return;
+      }
       ed.commands.setContent(bodyRef.current, { contentType: "markdown", emitUpdate: false });
       tidyLoaded(ed);
       setSource(false);
@@ -444,7 +554,7 @@ export default function Editor(props: Props) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "/") {
         e.preventDefault();
-        toggleRef.current();
+        void toggleRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -480,18 +590,31 @@ export default function Editor(props: Props) {
               MD
             </button>
           </div>
-          <span className="source-hint">Editing raw markdown</span>
+          <span className="source-hint">
+            {sourceWarning ? "Raw markdown: this note has HTML, footnotes or reference links that the formatted editor would rewrite." : "Editing raw markdown"}
+          </span>
         </div>
       ) : (
       <Toolbar
         editor={editor}
         onPickImage={() => fileInput.current?.click()}
+        onPickFile={() => attachInput.current?.click()}
         noteLinks={noteLinks(props.notes, noteDirOf(path))}
         onExportHtml={() => void onExportHtml()}
         onPrint={() => void onPrint()}
         onToggleSource={toggleSource}
       />
       )}
+      <input
+        ref={attachInput}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
       <input
         ref={fileInput}
         type="file"
@@ -510,22 +633,33 @@ export default function Editor(props: Props) {
           <button onClick={keepMine}>Keep mine</button>
         </div>
       )}
+      {removed.map((href) => (
+        <div className="banner" key={href}>
+          <span>“{decodeURIComponent(href.split("/").pop() ?? href)}” was removed from this note. Delete the file too? This can't be undone.</span>
+          <button onClick={() => void deleteFile(href)}>Delete file</button>
+          <button onClick={() => keepFile(href)}>Keep file</button>
+        </div>
+      ))}
       <div className="labelbar">
-        {labels.map((l) => (
-          <span
-            className="chip"
-            key={l}
-            style={chipStyle(l, props.labelColors)}
-            title="Right-click to change the color"
-            onContextMenu={(e) => {
-              e.preventDefault();
-              props.onLabelMenu(l, e.clientX, e.clientY);
-            }}
-          >
-            # {l}
-            <button onClick={() => removeLabel(l)} title="Remove label">×</button>
-          </span>
-        ))}
+        {labels.map((ref) => {
+          const l = displayName(props.registry, ref);
+          if (!l) return null; // unknown ID: not shown, but kept in the note
+          return (
+            <span
+              className="chip"
+              key={ref}
+              style={chipStyle(l, props.labelColors)}
+              title="Right-click to rename or change the color"
+              onContextMenu={(e) => {
+                e.preventDefault();
+                props.onLabelMenu(l, e.clientX, e.clientY);
+              }}
+            >
+              # {l}
+              <button onClick={() => removeLabel(ref)} title="Remove label">×</button>
+            </span>
+          );
+        })}
         <input
           list="all-labels"
           value={labelInput}
@@ -546,6 +680,7 @@ export default function Editor(props: Props) {
             autoFocus
             spellCheck={props.spellcheck}
             value={sourceText}
+            readOnly={props.locked}
             onChange={(e) => {
               setSourceText(e.target.value);
               bodyRef.current = e.target.value;
@@ -558,6 +693,7 @@ export default function Editor(props: Props) {
         <EditorContent editor={editor} />
         <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
       </div>
+      {viewing && <AttachmentViewer path={viewing} onOpen={() => void openInApp(viewing)} onClose={() => setViewing(null)} />}
       {linkPop && preview && (
         <NotePreview
           data={preview}

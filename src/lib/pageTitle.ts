@@ -10,6 +10,26 @@ function clean(raw: string): string | null {
   return text.length > 80 ? text.slice(0, 79).trimEnd() + "…" : text;
 }
 
+// Only public web addresses: a note with a link to localhost or a router page must not make the app call it.
+// (A redirect from a public site to a private address is not re-checked.)
+export function isPublicHost(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (host.startsWith("[")) return false; // IPv6 address
+  if (!host.includes(".") || host === "localhost" || /\.(localhost|local|internal|lan)$/.test(host)) return false;
+  const ip = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+  if (ip) {
+    const [a, b] = [Number(ip[1]), Number(ip[2])];
+    if (a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254)) return false;
+    if ((a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return false;
+  }
+  return true;
+}
+
 export function titleFromHtml(html: string): string | null {
   const og = /<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']+)["']/i.exec(html) ?? /<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:title["']/i.exec(html);
   if (og) return clean(og[1]);
@@ -19,6 +39,7 @@ export function titleFromHtml(html: string): string | null {
 
 // The page title of a web address; null when the page has none or is not a web page. Throws when it can't be reached.
 export async function fetchPageTitle(url: string): Promise<string | null> {
+  if (!isPublicHost(url)) return null;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {

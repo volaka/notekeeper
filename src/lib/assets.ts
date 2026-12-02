@@ -1,5 +1,5 @@
 import { join } from "@tauri-apps/api/path";
-import { exists, mkdir, readFile, writeFile } from "@tauri-apps/plugin-fs";
+import { exists, mkdir, readFile, stat, writeFile } from "@tauri-apps/plugin-fs";
 
 // Images of "My note.md" live next to it in "My note.assets/".
 export const noteDirOf = (notePath: string) => notePath.replace(/[\\/][^\\/]*$/, "");
@@ -34,7 +34,7 @@ export async function saveImage(notePath: string, file: File): Promise<string> {
   }
 }
 
-const urlCache = new Map<string, string>();
+const urlCache = new Map<string, { mtime: number; url: string }>(); // per file, valid while its modified time is the same
 
 // The webview can't load files from disk by relative path, so read the bytes and show them as a blob URL.
 export async function resolveImageSrc(noteDir: string, src: string): Promise<string> {
@@ -48,11 +48,12 @@ export async function resolveImageSrc(noteDir: string, src: string): Promise<str
   });
   if (src.startsWith("/") || parts.includes("..")) throw new Error("Unsupported image path");
   const abs = await join(noteDir, ...parts);
+  const mtime = (await stat(abs)).mtime?.getTime() ?? 0;
   const cached = urlCache.get(abs);
-  if (cached) return cached;
+  if (cached && cached.mtime === mtime) return cached.url;
   const bytes = await readFile(abs);
   const ext = abs.split(".").pop()?.toLowerCase() ?? "";
   const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: MIME[ext] ?? "application/octet-stream" }));
-  urlCache.set(abs, url);
+  urlCache.set(abs, { mtime, url });
   return url;
 }

@@ -1,6 +1,18 @@
-import { readNote } from "./notes";
+import { mtimeOf, readNote } from "./notes";
 import { flattenNotes, matchesLabel, type NoteNode } from "./labels";
 import type { TreeNode } from "./notes";
+
+// Text of each note, remembered until the file's modified time changes (so a second search doesn't re-read everything).
+const bodies = new Map<string, { mtime: number; body: string }>();
+
+async function bodyOf(path: string): Promise<string> {
+  const mtime = (await mtimeOf(path)) ?? 0; // from the disk now: the tree's copy can be older than the last save
+  const cached = bodies.get(path);
+  if (cached && mtime !== 0 && cached.mtime === mtime) return cached.body;
+  const body = (await readNote(path)).body;
+  bodies.set(path, { mtime, body });
+  return body;
+}
 
 export type SearchResult = { note: NoteNode; snippet: string };
 
@@ -15,7 +27,7 @@ export async function searchNotes(tree: TreeNode[], query: string, labelFilter: 
     candidates.map(async (note) => {
       let body = "";
       try {
-        body = (await readNote(note.path)).body;
+        body = await bodyOf(note.path);
       } catch {
         // unreadable note: it can still match by title or label
       }

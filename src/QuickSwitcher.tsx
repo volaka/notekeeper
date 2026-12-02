@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fuzzyFilter } from "./lib/fuzzy";
 import type { NoteNode } from "./lib/labels";
+import { NoteIcon } from "./Icons";
 
 // ⌘O / ⌘P: jump to a note by (fuzzy) name or path. Searches names only, never the content.
 export default function QuickSwitcher({
@@ -63,6 +64,7 @@ export default function QuickSwitcher({
               onMouseEnter={() => setIndex(i)}
               onClick={() => onPick(it.path)}
             >
+              <NoteIcon />
               <span className="picker-name">{it.name}</span>
               {it.folder && <span className="picker-folder">{it.folder}</span>}
             </div>

@@ -1,4 +1,5 @@
 import type { NoteNode } from "./labels";
+import { isAttachmentHref } from "./attachmentNames";
 
 const split = (p: string) => p.split(/[\\/]/).filter(Boolean);
 
@@ -19,7 +20,7 @@ export function noteLinks(notes: NoteNode[], fromDir: string): NoteLink[] {
 }
 
 // A relative link that points to a markdown file (an internal note link), as opposed to a web address.
-export const isNoteHref = (href: string) => !/^[a-z][a-z0-9+.-]*:/i.test(href) && /\.md$/i.test(href);
+export const isNoteHref = (href: string) => !/^[a-z][a-z0-9+.-]*:/i.test(href) && /\.md$/i.test(href) && !isAttachmentHref(href);
 
 // Absolute path of a relative note link, or null when it escapes the notes folder.
 export function resolveNoteHref(fromDir: string, href: string, root: string): string | null {

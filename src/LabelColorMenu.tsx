@@ -1,13 +1,14 @@
 import { useEffect } from "react";
 import { LABEL_COLORS, type LabelColors } from "./lib/labelColors";
 
-// Small popup to choose the color of a label (right-click on a label).
+// Small popup to rename a label or choose its color (right-click on a label).
 export default function LabelColorMenu({
   label,
   x,
   y,
   colors,
   onPick,
+  onRename,
   onClose,
 }: {
   label: string;
@@ -15,6 +16,7 @@ export default function LabelColorMenu({
   y: number;
   colors: LabelColors;
   onPick: (color: string | null) => void;
+  onRename: (name: string) => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -32,8 +34,16 @@ export default function LabelColorMenu({
 
   const own = colors[label];
   return (
-    <div className="label-colors" style={{ left: Math.min(x, window.innerWidth - 230), top: Math.min(y, window.innerHeight - 130) }} onContextMenu={(e) => e.preventDefault()}>
-      <div className="label-colors-title"># {label}</div>
+    <div className="label-colors" style={{ left: Math.min(x, window.innerWidth - 230), top: Math.min(y, window.innerHeight - 180) }} onContextMenu={(e) => e.preventDefault()}>
+      <input
+        key={label}
+        className="rename"
+        autoFocus
+        defaultValue={label}
+        title="Press Enter to rename. Use / for sub-labels."
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => e.key === "Enter" && onRename(e.currentTarget.value)}
+      />
       <div className="swatches">
         {LABEL_COLORS.map((c) => (
           <button

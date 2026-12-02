@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open } from "@tauri-apps/plugin-dialog";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { exists } from "@tauri-apps/plugin-fs";
 import Editor from "./Editor";
 import Sidebar from "./Sidebar";
@@ -15,8 +16,10 @@ import { linkTitleSettings } from "./lib/ShortLinks";
 import SettingsDialog from "./Settings";
 import LabelColorMenu from "./LabelColorMenu";
 import type { LabelColors } from "./lib/labelColors";
+import { colorsOf, displayNames, renameLabel, setLabelColor, type Registry } from "./lib/labelRegistry";
+import { convertNotes, idsFor, moveColors, notesToConvert, readRegistry, updateRegistry } from "./lib/labelStore";
 import { autoEmptyTrash, createFolder, isInside, moveEntry, renameEntry, trashEntry } from "./lib/fsops";
-import { collectLabels, flattenNotes } from "./lib/labels";
+import { collectLabels, flattenNotes, normalizeLabel, resolveLabels } from "./lib/labels";
 import { resolveNoteHref } from "./lib/links";
 import { fixLinksAfterMove } from "./lib/linkfix";
 import { createNote, listTree, readNote, writeNote, type Note, type TreeNode } from "./lib/notes";
@@ -27,7 +30,8 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [notesPath, setNotesPath] = useState<string | null>(null);
   const [message, setMessage] = useState<string>();
-  const [tree, setTree] = useState<TreeNode[]>([]);
+  const [rawTree, setTree] = useState<TreeNode[]>([]); // labels as written in the files (IDs)
+  const [registry, setRegistry] = useState<Registry>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [version, setVersion] = useState(0); // bumped to force the editor to reload the same note from disk
@@ -36,11 +40,12 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [tabs, setTabs] = useState<string[]>([]);
-  const [labelColors, setLabelColors] = useState<LabelColors>({});
+  const [legacyColors, setLegacyColors] = useState<LabelColors>({}); // from config.json, until moved to labels.json
   const [labelMenu, setLabelMenu] = useState<{ label: string; x: number; y: number } | null>(null);
   const [configFile, setConfigFile] = useState("");
   const sort = settings.sort;
   const [trashOpen, setTrashOpen] = useState(false);
+  const [locked, setLocked] = useState(false); // the editor is read-only while a file is renamed, moved or deleted
   const [toast, setToast] = useState<{ text: string; kind: "error" | "info" } | null>(null);
 
   const flushRef = useRef<(() => Promise<void>) | null>(null);
@@ -63,10 +68,18 @@ export default function App() {
   const showInfo = (text: string) => setToast({ text, kind: "info" });
 
   const refresh = useCallback(async (root: string) => {
+    try {
+      setRegistry(await readRegistry(root));
+    } catch (e) {
+      setToast({ text: e instanceof Error ? e.message : String(e), kind: "error" }); // keep the labels we had
+    }
     const t = await listTree(root);
     setTree(t);
     return t;
   }, []);
+  // the rest of the app sees label names, never IDs
+  const tree = useMemo(() => resolveLabels(rawTree, (refs) => displayNames(registry, refs)), [rawTree, registry]);
+  const labelColors = useMemo<LabelColors>(() => ({ ...legacyColors, ...colorsOf(registry) }), [legacyColors, registry]);
   const allLabels = useMemo(() => collectLabels(tree), [tree]);
   const allNotes = useMemo(() => flattenNotes(tree), [tree]);
 
@@ -109,7 +122,7 @@ export default function App() {
           if (await exists(cfg.notesPath)) {
             cfgRef.current = cfg;
             setSettings(settingsFrom(cfg as unknown as Record<string, unknown>));
-            setLabelColors(cfg.labelColors ?? {});
+            setLegacyColors(cfg.labelColors ?? {});
             setNotesPath(cfg.notesPath);
             await refresh(cfg.notesPath);
             if (cfg.trashDays) await autoEmptyTrash(cfg.notesPath, cfg.trashDays).catch(() => {});
@@ -117,12 +130,16 @@ export default function App() {
             for (const p of cfg.openTabs ?? []) {
               if (isInside(p, cfg.notesPath) && (await exists(p)) && !restored.includes(p)) restored.push(p);
             }
+            let active = restored[0];
             if (cfg.lastNote && isInside(cfg.lastNote, cfg.notesPath) && (await exists(cfg.lastNote))) {
               if (!restored.includes(cfg.lastNote)) restored.push(cfg.lastNote);
-              tabsRef.current = restored;
-              setTabs(restored);
-              setNote(await readNote(cfg.lastNote));
-              select(cfg.lastNote);
+              active = cfg.lastNote;
+            }
+            tabsRef.current = restored;
+            setTabs(restored);
+            if (active) {
+              setNote(await readNote(active));
+              select(active);
             }
           } else {
             setMessage(`The folder ${cfg.notesPath} no longer exists. Choose another one.`);
@@ -183,14 +200,26 @@ export default function App() {
     await flushRef.current?.();
   };
 
+  // A save that lands after the file moved would bring the old file back, so nobody types meanwhile.
+  const attemptLocked = (fn: () => Promise<void>) => {
+    setLocked(true);
+    return attempt(fn).finally(() => setLocked(false));
+  };
+
   async function chooseFolder() {
-    const dir = await open({ directory: true, multiple: false });
-    if (typeof dir !== "string") return; // cancelled
+    // The picker is opened by the Rust side, which also grants file access to the folder that was picked.
+    let dir: string | null;
+    try {
+      dir = await invoke<string | null>("choose_notes_dir");
+    } catch (e) {
+      setMessage(`Could not use that folder: ${e}`);
+      return;
+    }
+    if (!dir) return; // cancelled
     try {
       await flush();
-      // Picking the folder is the user's grant: allow file access to it.
-      await invoke("allow_notes_dir", { path: dir });
-      cfgRef.current = { notesPath: dir, ...settings, labelColors };
+      cfgRef.current = { notesPath: dir, ...settings, labelColors: legacyColors };
+      setRegistry({});
       await saveConfig(cfgRef.current);
       setMessage(undefined);
       select(null);
@@ -306,7 +335,7 @@ export default function App() {
 
   function onRenameCommit(node: TreeNode, name: string) {
     setRenamingPath(null);
-    void attempt(async () => {
+    void attemptLocked(async () => {
       await flush();
       const newPath = await renameEntry(node.path, node.kind, name);
       await followMove(node, newPath);
@@ -314,7 +343,7 @@ export default function App() {
   }
 
   function onMove(node: TreeNode, destDir: string) {
-    void attempt(async () => {
+    void attemptLocked(async () => {
       await flush();
       const newPath = await moveEntry(node.path, destDir, node.kind);
       await followMove(node, newPath);
@@ -323,7 +352,7 @@ export default function App() {
 
   // Delete = move to the trash (restorable from the Trash dialog).
   function onDelete(node: TreeNode) {
-    void attempt(async () => {
+    void attemptLocked(async () => {
       await flush(); // settle any pending save before the file moves
       await trashEntry(notesPath!, node.path, node.kind);
       const remaining = tabsRef.current.filter((p) => !isInside(p, node.path));
@@ -349,14 +378,83 @@ export default function App() {
     if (patch.trashDays && notesPath) void autoEmptyTrash(notesPath, patch.trashDays).catch(() => {});
   }
 
+  // Creates IDs for label names (the editor calls this when it saves).
+  async function labelIds(names: string[]): Promise<Map<string, string>> {
+    const { reg, ids } = await idsFor(notesPath!, names);
+    setRegistry(reg);
+    return ids;
+  }
+
+  function dropLegacyColors() {
+    setLegacyColors({});
+    void persist({ labelColors: {} });
+  }
+
+  // Notes with label names are rewritten to use IDs, after asking. False = the user said no.
+  async function convertLabels(): Promise<boolean> {
+    const root = notesPath!;
+    await flush();
+    const pending = await notesToConvert(root);
+    if (pending.length > 0) {
+      const count = `${pending.length} ${pending.length === 1 ? "note" : "notes"}`;
+      const yes = await ask(
+        `${count} will be rewritten to use label IDs from labels.json, which changes their modified date. Back up your notes folder first. If you choose “Not now”, each note is still converted the next time it is saved.`,
+        { title: "Convert labels", kind: "warning", okLabel: "Convert", cancelLabel: "Not now" }
+      );
+      if (!yes) return false;
+    }
+    setRegistry(await moveColors(root, legacyColors));
+    const failed = await convertNotes(root, pending);
+    if (failed === 0) dropLegacyColors();
+    await refresh(root);
+    const current = selectedRef.current;
+    if (current && pending.includes(current)) {
+      setNote(await readNote(current));
+      setVersion((v) => v + 1);
+    }
+    if (failed > 0) throw new Error(`Could not convert the labels of ${failed} ${failed === 1 ? "note" : "notes"}.`);
+    return true;
+  }
+
+  // offered once each time a notes folder is opened
+  const offeredFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready || !notesPath || offeredFor.current === notesPath) return;
+    offeredFor.current = notesPath;
+    void attemptLocked(async () => {
+      await convertLabels();
+    });
+  }, [ready, notesPath]);
+
   function pickLabelColor(color: string | null) {
     if (!labelMenu) return;
-    const next = { ...labelColors };
-    if (color) next[labelMenu.label] = color;
-    else delete next[labelMenu.label];
-    setLabelColors(next);
-    void persist({ labelColors: next });
+    const label = labelMenu.label;
     setLabelMenu(null);
+    void attempt(async () => {
+      setRegistry(await updateRegistry(notesPath!, (reg) => setLabelColor(reg, label, color)));
+      if (label in legacyColors) {
+        const next = { ...legacyColors };
+        delete next[label];
+        setLegacyColors(next);
+        void persist({ labelColors: next });
+      }
+    });
+  }
+
+  // Only labels.json changes: notes point at the label's ID.
+  function onRenameLabel(name: string) {
+    if (!labelMenu) return;
+    const from = labelMenu.label;
+    const to = normalizeLabel(name);
+    setLabelMenu(null);
+    if (!to || to === from) return;
+    void attemptLocked(async () => {
+      if (!(await convertLabels())) {
+        showInfo("The label was not renamed: notes have to be converted first.");
+        return;
+      }
+      setRegistry(await updateRegistry(notesPath!, (reg) => renameLabel(reg, from, to)));
+    });
   }
 
   function onSortChange(mode: SortMode) {
@@ -464,6 +562,7 @@ export default function App() {
         onMove={onMove}
         onDelete={onDelete}
         onOpenTrash={() => setTrashOpen(true)}
+        onReveal={(node) => void attempt(() => revealItemInDir(node.path))}
         sort={sort}
         onSortChange={onSortChange}
         onTogglePin={onTogglePin}
@@ -479,6 +578,8 @@ export default function App() {
             path={selected}
             note={note}
             allLabels={allLabels}
+            registry={registry}
+            labelIds={labelIds}
             rootPath={notesPath}
             notes={allNotes}
             flushRef={flushRef}
@@ -487,6 +588,7 @@ export default function App() {
             onExternalChange={reloadSelected}
             onGone={onGone}
             autosaveMs={settings.autosaveMs}
+            locked={locked}
             onOpenPath={(p) => void attempt(() => openNote(p))}
             labelColors={labelColors}
             onLabelMenu={(label, x, y) => setLabelMenu({ label, x, y })}
@@ -506,6 +608,7 @@ export default function App() {
           y={labelMenu.y}
           colors={labelColors}
           onPick={pickLabelColor}
+          onRename={onRenameLabel}
           onClose={() => setLabelMenu(null)}
         />
       )}

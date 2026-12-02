@@ -51,7 +51,7 @@ export default function TrashDialog({ root, onClose, onChanged, onError }: {
             </div>
           ))}
         </div>
-        <p className="hint">Restored items go to the top level of your notes folder.</p>
+        <p className="hint">Restored items go to the top level of your notes folder. Links to a trashed note stop working and are not repaired on restore.</p>
         <div className="modal-actions">
           {!!items?.length && (
             <button

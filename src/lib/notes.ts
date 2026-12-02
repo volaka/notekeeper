@@ -1,6 +1,9 @@
 import { join } from "@tauri-apps/api/path";
 import { exists, readDir, readTextFile, stat, writeTextFile } from "@tauri-apps/plugin-fs";
-import { parse, stringify } from "yaml";
+import { writeTextAtomic } from "./atomic";
+import { parseNote, serializeNote, type Note } from "./frontmatter";
+
+export type { Note };
 
 export type TreeNode =
   | { kind: "folder"; name: string; path: string; children: TreeNode[] }
@@ -15,6 +18,10 @@ export async function mtimeOf(path: string): Promise<number | null> {
   }
 }
 
+// Labels and pin of each note, remembered until its modified time changes:
+// the tree is rebuilt often (every time the window gets focus) and must not re-read every file each time.
+const metaCache = new Map<string, { mtime: number; labels: string[]; pinned: boolean }>();
+
 // Folders = real directories, notes = .md files.
 // Hidden entries and the "<note>.assets" image folders are not shown.
 export async function listTree(dir: string): Promise<TreeNode[]> {
@@ -27,16 +34,19 @@ export async function listTree(dir: string): Promise<TreeNode[]> {
       if (e.name.toLowerCase().endsWith(".assets")) continue;
       nodes.push({ kind: "folder", name: e.name, path, children: await listTree(path) });
     } else if (e.isFile && e.name.toLowerCase().endsWith(".md")) {
-      let labels: string[] = [];
-      let pinned = false;
-      try {
-        const fm = (await readNote(path)).frontmatter;
-        labels = labelsOf(fm);
-        pinned = fm.pinned === true;
-      } catch {
-        // unreadable note: list it without labels
+      const mtime = (await mtimeOf(path)) ?? 0;
+      let meta = metaCache.get(path);
+      if (!meta || meta.mtime !== mtime || mtime === 0) {
+        try {
+          const fm = (await readNote(path)).frontmatter;
+          meta = { mtime, labels: labelsOf(fm), pinned: fm.pinned === true };
+          metaCache.set(path, meta);
+        } catch {
+          meta = { mtime, labels: [], pinned: false }; // unreadable note: list it without labels (and try again next time)
+          metaCache.delete(path);
+        }
       }
-      nodes.push({ kind: "note", name: e.name.replace(/\.md$/i, ""), path, labels, pinned, mtime: (await mtimeOf(path)) ?? 0 });
+      nodes.push({ kind: "note", name: e.name.replace(/\.md$/i, ""), path, labels: meta.labels, pinned: meta.pinned, mtime });
     }
   }
   return nodes.sort((a, b) =>
@@ -51,30 +61,12 @@ export function labelsOf(fm: Record<string, unknown>): string[] {
   return list.map((x) => String(x).trim()).filter(Boolean);
 }
 
-export type Note = { frontmatter: Record<string, unknown>; body: string };
-
-const FM = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
-
 export async function readNote(path: string): Promise<Note> {
-  const text = await readTextFile(path);
-  const m = FM.exec(text);
-  if (m) {
-    try {
-      const data = parse(m[1]);
-      if (data && typeof data === "object" && !Array.isArray(data)) {
-        return { frontmatter: data as Record<string, unknown>, body: text.slice(m[0].length) };
-      }
-    } catch {
-      // invalid YAML: keep the whole file as body so nothing is lost
-    }
-  }
-  return { frontmatter: {}, body: text };
+  return parseNote(await readTextFile(path));
 }
 
 export async function writeNote(path: string, note: Note): Promise<void> {
-  const hasFm = Object.keys(note.frontmatter).length > 0;
-  const head = hasFm ? `---\n${stringify(note.frontmatter)}---\n\n` : "";
-  await writeTextFile(path, head + note.body);
+  await writeTextAtomic(path, serializeNote(note));
 }
 
 // Creates "Untitled.md", "Untitled 2.md", ... in dir.

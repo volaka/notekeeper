@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "script-src 'self'; object-src 'none'; base-uri 'self'; frame-src blob:; form-action 'none'"
     }
   },
   "bundle": {

@@ -15,6 +15,13 @@ export function flattenNotes(tree: TreeNode[]): NoteNode[] {
   return tree.flatMap((n) => (n.kind === "note" ? [n] : flattenNotes(n.children)));
 }
 
+// A copy of the tree where each note's labels are replaced (frontmatter values -> names to show).
+export function resolveLabels(tree: TreeNode[], names: (refs: string[]) => string[]): TreeNode[] {
+  return tree.map((n) =>
+    n.kind === "note" ? { ...n, labels: names(n.labels) } : { ...n, children: resolveLabels(n.children, names) }
+  );
+}
+
 export function collectLabels(tree: TreeNode[]): string[] {
   const all = new Set<string>();
   for (const n of flattenNotes(tree)) n.labels.forEach((l) => all.add(l));

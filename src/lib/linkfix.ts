@@ -1,4 +1,5 @@
-import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { readTextFile } from "@tauri-apps/plugin-fs";
+import { writeTextAtomic } from "./atomic";
 import { dirName, rewriteNoteLinks } from "./links";
 
 // `notePaths`: every note as it is NOW (after the move). `moves`: old -> new path of each moved note.
@@ -14,7 +15,7 @@ export async function fixLinksAfterMove(root: string, notePaths: string[], moves
       if (!text.includes(".md")) continue;
       const out = rewriteNoteLinks(text, dirName(before.get(path) ?? path), dirName(path), root, moves);
       if (out !== text) {
-        await writeTextFile(path, out);
+        await writeTextAtomic(path, out);
         changed.push(path);
       }
     } catch (e) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { NoteIcon } from "./Icons";
 
 const nameOf = (path: string) => (path.split(/[\\/]/).pop() ?? path).replace(/\.md$/i, "");
 
@@ -30,6 +31,7 @@ export default function Tabs({
             if (e.button === 1) onClose(p); // middle click closes
           }}
         >
+          <NoteIcon />
           <span className="tab-name">{nameOf(p)}</span>
           <button
             className="tab-close"

@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import type { Mark } from "@tiptap/pm/model";
-import { Plugin, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { fetchPageTitle } from "./pageTitle";
 import { isWebHref, linkLabel, webLabel } from "./links";
@@ -30,6 +30,12 @@ function linkNodes(state: EditorState): Found[] {
   return out;
 }
 
+// true while the last change to the document was typed/pasted by the user (not loading a note, not a title swap).
+// Opening a note must never go online or change the file, so nothing is looked up before the first real edit.
+const userEditing = new PluginKey<boolean>("shortLinksUserEditing");
+const isUserEdit = (tr: Transaction) =>
+  !tr.getMeta("preventUpdate") && !tr.getMeta("appendedTransaction")?.getMeta("preventUpdate") && tr.getMeta("addToHistory") !== false;
+
 const isRaw = (f: Found) => f.text === f.href || f.text === decode(f.href);
 
 // Page titles found so far (null = none / failed: not asked again until the app restarts)
@@ -55,11 +61,14 @@ export const ShortLinks = Extension.create({
       });
       if (todo.length === 0) return;
       for (const f of todo.reverse()) tr.replaceWith(f.from, f.to, view.state.schema.text(titles.get(f.href)!, f.marks));
-      view.dispatch(tr.setMeta("addToHistory", false));
+      // preventUpdate: the title is only shown; it is saved together with your next edit, never on its own
+      view.dispatch(tr.setMeta("addToHistory", false).setMeta("preventUpdate", true));
     };
 
     return [
       new Plugin({
+        key: userEditing,
+        state: { init: () => false, apply: (tr, prev) => (tr.docChanged ? isUserEdit(tr) : prev) },
         // 1. immediately: raw address -> short label
         appendTransaction(_trs, _old, state) {
           const todo = linkNodes(state).filter((f) => {
@@ -74,10 +83,13 @@ export const ShortLinks = Extension.create({
         // 2. later: ask the page for its title, then use it
         view(view) {
           let alive = true;
-          const scan = () => {
+          // only links that appeared since the previous state: a link that was already in the note is left alone
+          const scan = (prev?: EditorState) => {
             let ready = false;
-            if (!linkTitleSettings.enabled) return;
+            if (!linkTitleSettings.enabled || !prev || !userEditing.getState(view.state)) return;
+            const known = new Set(linkNodes(prev).map((f) => `${f.href}\n${f.text}`));
             for (const f of linkNodes(view.state)) {
+              if (known.has(`${f.href}\n${f.text}`)) continue;
               if (!isWebHref(f.href) || !(isRaw(f) || f.text === webLabel(f.href))) continue;
               if (titles.has(f.href)) ready ||= !!titles.get(f.href);
               else if (!pending.has(f.href)) {
@@ -101,8 +113,7 @@ export const ShortLinks = Extension.create({
             }
             if (ready) setTimeout(() => alive && applyTitles(view), 0);
           };
-          setTimeout(scan, 0);
-          return { update: () => scan(), destroy: () => (alive = false) };
+          return { update: (v: EditorView, prev: EditorState) => scan(prev), destroy: () => (alive = false) };
         },
       }),
     ];

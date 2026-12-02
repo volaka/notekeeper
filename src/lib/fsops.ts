@@ -1,5 +1,6 @@
 import { basename, join } from "@tauri-apps/api/path";
-import { exists, mkdir, readDir, readTextFile, remove, rename, writeTextFile } from "@tauri-apps/plugin-fs";
+import { exists, mkdir, readDir, readTextFile, remove, rename } from "@tauri-apps/plugin-fs";
+import { writeTextAtomic } from "./atomic";
 import { assetsFolderName, noteBaseOf, noteDirOf } from "./assets";
 
 const norm = (p: string) => p.replace(/\\/g, "/");
@@ -52,7 +53,7 @@ export async function relocateNote(oldPath: string, newPath: string): Promise<vo
     const from = encodeURIComponent(assetsFolderName(oldName)) + "/";
     const to = encodeURIComponent(assetsFolderName(newName)) + "/";
     const text = await readTextFile(newPath);
-    if (text.includes(from)) await writeTextFile(newPath, text.split(from).join(to));
+    if (text.includes(from)) await writeTextAtomic(newPath, text.split(from).join(to));
   }
 }
 
@@ -102,7 +103,7 @@ async function readTrashMeta(root: string): Promise<Record<string, number>> {
 }
 
 async function writeTrashMeta(root: string, meta: Record<string, number>): Promise<void> {
-  await writeTextFile(await trashMetaPath(root), JSON.stringify(meta));
+  await writeTextAtomic(await trashMetaPath(root), JSON.stringify(meta));
 }
 
 const trashRootOf = (itemPath: string) => noteDirOf(noteDirOf(itemPath)); // <root>/.trash/<entry> -> <root>

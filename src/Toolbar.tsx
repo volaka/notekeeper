@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { isNoteHref, type NoteLink } from "./lib/links";
+import { isAttachmentHref } from "./lib/attachmentNames";
 
 type Item = {
   label: string;
@@ -13,6 +14,7 @@ type Item = {
 export default function Toolbar({
   editor,
   onPickImage,
+  onPickFile,
   noteLinks,
   onExportHtml,
   onPrint,
@@ -20,6 +22,7 @@ export default function Toolbar({
 }: {
   editor: Editor;
   onPickImage: () => void;
+  onPickFile: () => void;
   noteLinks: NoteLink[];
   onExportHtml: () => void;
   onPrint: () => void;
@@ -65,8 +68,8 @@ export default function Toolbar({
       chain().extendMarkRange("link").unsetLink().run();
       return;
     }
-    const href = isNoteHref(raw)
-      ? raw // link to another note
+    const href = isNoteHref(raw) || isAttachmentHref(raw)
+      ? raw // link to another note or an attached file
       : /^[a-z][a-z0-9+.-]*:/i.test(raw)
       ? raw
       : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)
@@ -105,6 +108,7 @@ export default function Toolbar({
       { label: "🔗", title: "Link", active: s.link || linkOpen, run: toggleLink },
       { label: "▦", title: "Insert table", run: () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
       { label: "🖼", title: "Insert image", run: onPickImage },
+      { label: "📎", title: "Attach file", run: onPickFile },
     ],
     [
       { label: "HTML", title: "Export this note as an HTML file", run: onExportHtml },

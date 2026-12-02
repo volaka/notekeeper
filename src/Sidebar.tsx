@@ -8,6 +8,7 @@ import { formatDate, sortNotes, sortTree } from "./lib/sort";
 import { chipStyle, type LabelColors } from "./lib/labelColors";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import MoveDialog, { type MoveTarget } from "./MoveDialog";
+import { FolderIcon, NoteIcon } from "./Icons";
 
 type Props = {
   tree: TreeNode[];
@@ -23,6 +24,7 @@ type Props = {
   onMove: (node: TreeNode, destDir: string) => void;
   onDelete: (node: TreeNode) => void;
   onOpenTrash: () => void;
+  onReveal: (node: TreeNode) => void;
   sort: SortMode;
   onSortChange: (mode: SortMode) => void;
   onTogglePin: (node: Extract<TreeNode, { kind: "note" }>) => void;
@@ -104,6 +106,8 @@ function NodeView({ node, p, dnd, onMenu }: NodeProps) {
         onDragEnd={dnd.end}
         onDragOver={(e) => e.stopPropagation()} // a note is not a drop target (and must not fall through to top level)
       >
+        <span className="chev" />
+        <NoteIcon />
         <span className="name">{label}</span>
         {!renaming && <span className="date">{formatDate(node.mtime)}</span>}
       </div>
@@ -124,6 +128,7 @@ function NodeView({ node, p, dnd, onMenu }: NodeProps) {
         onDrop={(e) => dnd.drop(node.path, e)}
       >
         <span className="chev">{open ? "▾" : "▸"}</span>
+        <FolderIcon open={open} />
         <span className="name">{label}</span>
       </div>
       {open && (
@@ -162,7 +167,7 @@ function LabelView({ node, active, onPick, colors, onMenu }: LabelViewProps) {
           e.stopPropagation();
           onMenu(node.full, e.clientX, e.clientY);
         }}
-        title="Right-click to change the color"
+        title="Right-click to rename or change the color"
       >
         # {node.name}
       </div>
@@ -286,6 +291,7 @@ export default function Sidebar(p: Props) {
       ];
     }
     const common: MenuItem[] = [
+      { label: "Reveal in Finder", onClick: () => p.onReveal(node) },
       ...(node.kind === "note" ? [{ label: node.pinned ? "Unpin" : "Pin to top", onClick: () => p.onTogglePin(node) }] : []),
       { label: "Rename", onClick: () => p.onRenameStart(node.path) },
       { label: "Move to…", onClick: () => setMoving(node) },
@@ -355,7 +361,10 @@ export default function Sidebar(p: Props) {
                 onClick={() => p.selected !== note.path && p.onSelect(note.path)}
                 onContextMenu={(e) => openMenu(e, note)}
               >
-                <div className="result-title">{note.name}</div>
+                <div className="result-title">
+                  <NoteIcon />
+                  <span>{note.name}</span>
+                </div>
                 {snippet && <div className="result-snippet">{snippet}</div>}
               </div>
             ))}
@@ -374,6 +383,7 @@ export default function Sidebar(p: Props) {
                 onClick={() => p.selected !== n.path && p.onSelect(n.path)}
                 onContextMenu={(e) => openMenu(e, n)}
               >
+                <NoteIcon />
                 <span className="name">{n.name}</span>
                 <span className="date">{formatDate(n.mtime)}</span>
               </div>
@@ -391,7 +401,8 @@ export default function Sidebar(p: Props) {
                     onClick={() => p.selected !== n.path && p.onSelect(n.path)}
                     onContextMenu={(e) => openMenu(e, n)}
                   >
-                    <span className="name">📌 {n.name}</span>
+                    <NoteIcon />
+                    <span className="name">{n.name}</span>
                   </div>
                 ))}
               </div>
