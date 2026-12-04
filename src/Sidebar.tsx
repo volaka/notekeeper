@@ -4,10 +4,11 @@ import type { SortMode } from "./lib/config";
 import { isInside } from "./lib/fsops";
 import { buildLabelTree, collectLabels, flattenNotes, matchesLabel, type LabelNode } from "./lib/labels";
 import { searchNotes, type SearchResult } from "./lib/search";
-import { formatDate, sortNotes, sortTree } from "./lib/sort";
+import { sortNotes, sortTree } from "./lib/sort";
 import { chipStyle, type LabelColors } from "./lib/labelColors";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import MoveDialog, { type MoveTarget } from "./MoveDialog";
+import NoteDate from "./NoteDate";
 import { FolderIcon, NoteIcon } from "./Icons";
 
 type Props = {
@@ -109,7 +110,7 @@ function NodeView({ node, p, dnd, onMenu }: NodeProps) {
         <span className="chev" />
         <NoteIcon />
         <span className="name">{label}</span>
-        {!renaming && <span className="date">{formatDate(node.mtime)}</span>}
+        {!renaming && <NoteDate ms={node.mtime} />}
       </div>
     );
   }
@@ -385,7 +386,7 @@ export default function Sidebar(p: Props) {
               >
                 <NoteIcon />
                 <span className="name">{n.name}</span>
-                <span className="date">{formatDate(n.mtime)}</span>
+                <NoteDate ms={n.mtime} />
               </div>
             ))}
           </>

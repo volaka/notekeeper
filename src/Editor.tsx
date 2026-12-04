@@ -13,6 +13,9 @@ import { labelsOf, mtimeOf, readNote, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
 import { displayName, isLabelId, type Registry } from "./lib/labelRegistry";
 import { noteDirOf, saveImage } from "./lib/assets";
+import { PrettyDates, type ClickedDate } from "./lib/PrettyDates";
+import DatePicker from "./DatePicker";
+import { toIso } from "./lib/dates";
 import { NoteImage, wrapLooseImages } from "./lib/NoteImage";
 import { isNoteHref, isWebHref, relabelLinks, noteLinks, noteNameOfHref, relativeLink, resolveNoteHref } from "./lib/links";
 import { exportHtml } from "./lib/export";
@@ -100,6 +103,7 @@ export default function Editor(props: Props) {
   const knownMtime = useRef<number | null>(null); // mtime of the file as we last read/wrote it
   const fileInput = useRef<HTMLInputElement>(null);
   const attachInput = useRef<HTMLInputElement>(null);
+  const [pickedDate, setPickedDate] = useState<ClickedDate | null>(null); // date picker open on this date
   const [viewing, setViewing] = useState<string | null>(null); // PDF open in the preview
   const seenAttachments = useRef(new Set<string>()); // links this note has had since it was opened
   const [removed, setRemoved] = useState<string[]>([]); // ...that are gone now: ask about their files
@@ -255,6 +259,7 @@ export default function Editor(props: Props) {
       TableCell,
       NoteImage(noteDirOf(path)),
       ShortLinks,
+      PrettyDates.configure({ onPick: setPickedDate }),
       NoteMention({
         onChange: (st) => {
           if (!st) dismissedAt.current = -1;
@@ -579,6 +584,23 @@ export default function Editor(props: Props) {
     }
   }
 
+  // the note may have changed while the picker was open (reloaded from disk): only touch the date that was clicked
+  const stillThere = (d: ClickedDate) => d.to <= editor!.state.doc.content.size && editor!.state.doc.textBetween(d.from, d.to) === d.text;
+
+  function replaceDate(date: Date) {
+    const d = pickedDate!;
+    setPickedDate(null);
+    if (!editor!.isEditable || !stillThere(d)) return;
+    const iso = toIso(date);
+    if (iso !== d.text) editor!.view.dispatch(editor!.state.tr.insertText(iso, d.from, d.to));
+  }
+
+  function editDateAsText() {
+    const d = pickedDate!;
+    setPickedDate(null);
+    if (stillThere(d)) editor!.commands.focus(d.to);
+  }
+
   if (!editor) return null;
 
   return (
@@ -693,6 +715,19 @@ export default function Editor(props: Props) {
         <EditorContent editor={editor} />
         <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
       </div>
+      {pickedDate && !source && !props.locked && (
+        <DatePicker
+          key={pickedDate.from}
+          value={pickedDate.date}
+          anchor={pickedDate.anchor}
+          onPick={replaceDate}
+          onEditText={editDateAsText}
+          onClose={(refocus) => {
+            setPickedDate(null);
+            if (refocus) editor.view.focus();
+          }}
+        />
+      )}
       {viewing && <AttachmentViewer path={viewing} onOpen={() => void openInApp(viewing)} onClose={() => setViewing(null)} />}
       {linkPop && preview && (
         <NotePreview

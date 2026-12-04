@@ -4,6 +4,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { PrettyDates } from "./lib/PrettyDates";
 import { NoteImage } from "./lib/NoteImage";
 
 export type PreviewData = { kind: "note" | "web"; title: string; fullPath: string; dir: string; markdown: string | null; missing: boolean };
@@ -21,6 +22,7 @@ function RenderedMarkdown({ markdown, dir }: { markdown: string; dir: string }) 
       TableHeader,
       TableCell,
       NoteImage(dir),
+      PrettyDates,
     ],
     [dir]
   );
