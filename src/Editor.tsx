@@ -12,7 +12,8 @@ import TableControls from "./TableControls";
 import { labelsOf, mtimeOf, readNote, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
 import { displayName, isLabelId, type Registry } from "./lib/labelRegistry";
-import { noteDirOf, saveImage } from "./lib/assets";
+import { noteDirOf } from "./lib/assets";
+import { isImageFile, nameForFile } from "./lib/pasteFiles";
 import { PrettyDates, type ClickedDate } from "./lib/PrettyDates";
 import DatePicker from "./DatePicker";
 import { toIso } from "./lib/dates";
@@ -170,25 +171,29 @@ export default function Editor(props: Props) {
   }
 
   // images are shown in the note; any other file becomes an attachment link
-  function handleFiles(files: FileList | null | undefined): boolean {
+  function handleFiles(files: FileList | null | undefined, pasted = false, at?: number): boolean {
     const list = Array.from(files ?? []);
     if (list.length === 0) return false;
     void (async () => {
+      let pos = at; // drop position; later files go after the earlier ones
       for (const f of list) {
         try {
-          if (f.type.startsWith("image/")) {
-            const src = await saveImage(path, f);
-            editorRef.current?.chain().focus().setImage({ src, alt: "" }).run();
-          } else {
-            const { name, href } = await saveAttachment(path, f);
-            editorRef.current
-              ?.chain()
-              .focus()
-              .insertContent([{ type: "text", text: name, marks: [{ type: "link", attrs: { href } }] }, { type: "text", text: " " }])
-              .run();
+          const named = new File([f], nameForFile(f, new Date(), pasted), { type: f.type });
+          const { name, href } = await saveAttachment(path, named);
+          const ed = editorRef.current;
+          if (!ed) return;
+          const content = isImageFile(f)
+            ? { type: "image", attrs: { src: href, alt: "" } }
+            : [{ type: "text", text: name, marks: [{ type: "link", attrs: { href } }] }, { type: "text", text: " " }];
+          if (pos === undefined) ed.chain().focus().insertContent(content).run();
+          else {
+            const at = Math.min(pos, ed.state.doc.content.size);
+            const before = ed.state.doc.content.size;
+            ed.chain().focus().insertContentAt(at, content).run();
+            pos = at + (ed.state.doc.content.size - before);
           }
         } catch (e) {
-          cb.current.onError(`Could not add “${f.name}”: ${e}`);
+          cb.current.onError(`Could not add “${f.name || "pasted image"}”: ${e}`);
         }
       }
     })();
@@ -295,8 +300,19 @@ export default function Editor(props: Props) {
       scheduleSave();
     },
     editorProps: {
-      handlePaste: (_view, event) => handleFiles(event.clipboardData?.files),
-      handleDrop: (_view, event) => handleFiles((event as DragEvent).dataTransfer?.files),
+      handlePaste: (_view, event) => {
+        const cd = event.clipboardData;
+        // a spreadsheet/page copy carries a rendered image too: keep the text paste then
+        if (cd?.getData("text/plain").trim()) return false;
+        return handleFiles(cd?.files, true);
+      },
+      handleDrop: (view, event) => {
+        const dt = (event as DragEvent).dataTransfer;
+        if (!dt?.files?.length) return false;
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        event.preventDefault();
+        return handleFiles(dt.files, false, at);
+      },
       handleDOMEvents: {
         click: (view, event) => {
           const a = (event.target as HTMLElement).closest("a");
