@@ -21,6 +21,8 @@ export type Settings = {
   dailyFolder: string;
   templatesFolder: string;
   dailyTemplate: string; // name of a template for new daily notes, "" = none
+  historyMinutes: number; // at most one version snapshot per note in this time
+  historyKeep: number; // snapshots kept per note
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -36,6 +38,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyFolder: "Daily",
   templatesFolder: "Templates",
   dailyTemplate: "",
+  historyMinutes: 5,
+  historyKeep: 50,
 };
 
 export type Config = { notesPath: string; lastNote?: string; labelColors?: Record<string, string>; openTabs?: string[] } & Partial<Settings>;
@@ -67,6 +71,8 @@ export function settingsFrom(raw: Record<string, unknown>): Settings {
     dailyFolder: str(raw.dailyFolder, d.dailyFolder),
     templatesFolder: str(raw.templatesFolder, d.templatesFolder),
     dailyTemplate: typeof raw.dailyTemplate === "string" ? raw.dailyTemplate : d.dailyTemplate,
+    historyMinutes: num(raw.historyMinutes, 0, 1440, d.historyMinutes),
+    historyKeep: Math.round(num(raw.historyKeep, 1, 1000, d.historyKeep)),
   };
 }
 

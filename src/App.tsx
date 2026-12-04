@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { exists } from "@tauri-apps/plugin-fs";
+import { exists, readTextFile } from "@tauri-apps/plugin-fs";
 import Editor from "./Editor";
 import Sidebar from "./Sidebar";
 import Tabs from "./Tabs";
@@ -15,6 +15,9 @@ import { createFromTemplate, ensureDailyNote, listTemplates, type TemplateInfo }
 import TasksDialog from "./TasksDialog";
 import { toggleTaskInFile } from "./lib/tasksScan";
 import type { NoteTask } from "./lib/tasks";
+import HistoryDialog from "./HistoryDialog";
+import { historySettings, moveHistory, snapshotText } from "./lib/historyStore";
+import { writeTextAtomic } from "./lib/atomic";
 import Welcome from "./Welcome";
 import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
 import { exportNotesZip } from "./lib/backup";
@@ -54,6 +57,7 @@ export default function App() {
   const [tplDialog, setTplDialog] = useState<{ dir: string; templates: TemplateInfo[] } | null>(null);
   const [dailyPicker, setDailyPicker] = useState<DOMRect | null>(null);
   const [tasksOpen, setTasksOpen] = useState(false);
+  const [historyFor, setHistoryFor] = useState<string | null>(null); // note whose history dialog is open
   const [locked, setLocked] = useState(false); // the editor is read-only while a file is renamed, moved or deleted
   const [toast, setToast] = useState<{ text: string; kind: "error" | "info" } | null>(null);
 
@@ -100,6 +104,8 @@ export default function App() {
     root.style.setProperty("--editor-size", `${settings.fontSize}px`);
     root.style.setProperty("--editor-width", { narrow: "620px", normal: "760px", wide: "980px" }[settings.width]);
     linkTitleSettings.enabled = settings.linkTitles;
+    historySettings.intervalMs = settings.historyMinutes * 60_000;
+    historySettings.keep = settings.historyKeep;
   }, [settings]);
 
   useEffect(() => {
@@ -309,6 +315,7 @@ export default function App() {
       return;
     }
     const moves = movesOf(node, newPath);
+    await moveHistory(root, node.path, newPath);
     const t = await refresh(root);
     const changed = await fixLinksAfterMove(root, flattenNotes(t).map((n) => n.path), moves);
     // open tabs follow the notes
@@ -407,6 +414,33 @@ export default function App() {
       }
       await refresh(notesPath!);
       showInfo(`Moved “${node.name}” to the trash.`);
+    });
+  }
+
+  function onHistory(node: Extract<TreeNode, { kind: "note" }>) {
+    void attempt(async () => {
+      if (selectedRef.current === node.path) await flush(); // the dialog compares with what is on disk
+      setHistoryFor(node.path);
+    });
+  }
+
+  // Restores a snapshot. The current version is snapshotted first, so the restore can be undone.
+  function onRestoreHistory(path: string, text: string) {
+    setHistoryFor(null);
+    void attemptLocked(async () => {
+      if (selectedRef.current === path) await flush();
+      try {
+        await snapshotText(notesPath!, path, await readTextFile(path), true);
+      } catch (e) {
+        throw new Error(`Could not keep the current version, so nothing was restored: ${e}`);
+      }
+      await writeTextAtomic(path, text);
+      await refresh(notesPath!);
+      if (selectedRef.current === path) {
+        setNote(await readNote(path));
+        setVersion((v) => v + 1);
+      }
+      showInfo("Version restored. The previous version is in the history.");
     });
   }
 
@@ -654,6 +688,7 @@ export default function App() {
         onTogglePin={onTogglePin}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenTasks={() => setTasksOpen(true)}
+        onHistory={onHistory}
         labelColors={labelColors}
         onLabelMenu={(label, x, y) => setLabelMenu({ label, x, y })}
       />
@@ -757,6 +792,15 @@ export default function App() {
           root={notesPath}
           onClose={() => setTrashOpen(false)}
           onChanged={() => void refresh(notesPath).catch(() => {})}
+          onError={showError}
+        />
+      )}
+      {historyFor && (
+        <HistoryDialog
+          root={notesPath}
+          path={historyFor}
+          onClose={() => setHistoryFor(null)}
+          onRestore={(text) => onRestoreHistory(historyFor, text)}
           onError={showError}
         />
       )}
