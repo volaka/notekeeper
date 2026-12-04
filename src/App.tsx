@@ -20,6 +20,7 @@ import { colorsOf, displayNames, renameLabel, setLabelColor, type Registry } fro
 import { convertNotes, idsFor, moveColors, notesToConvert, readRegistry, updateRegistry } from "./lib/labelStore";
 import { autoEmptyTrash, createFolder, isInside, moveEntry, renameEntry, trashEntry } from "./lib/fsops";
 import { collectLabels, flattenNotes, normalizeLabel, resolveLabels } from "./lib/labels";
+import { EXTERNAL_CHANGE_EVENT, watchNotes } from "./lib/externalChanges";
 import { resolveNoteHref } from "./lib/links";
 import { fixLinksAfterMove } from "./lib/linkfix";
 import { createNote, listTree, readNote, writeNote, type Note, type TreeNode } from "./lib/notes";
@@ -182,6 +183,23 @@ export default function App() {
     const onFocus = () => void refresh(notesPath).catch(() => {});
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
+  }, [notesPath, refresh]);
+
+  // Watch the notes folder: refresh the tree and let the open editor re-check its file.
+  useEffect(() => {
+    if (!notesPath) return;
+    let cancelled = false;
+    let unwatch: (() => void) | undefined;
+    watchNotes(notesPath, () => {
+      void refresh(notesPath).catch(() => {});
+      window.dispatchEvent(new Event(EXTERNAL_CHANGE_EVENT));
+    })
+      .then((u) => (cancelled ? u() : (unwatch = u)))
+      .catch((e) => console.error("Could not watch the notes folder", e)); // the focus/poll checks still work
+    return () => {
+      cancelled = true;
+      unwatch?.();
+    };
   }, [notesPath, refresh]);
 
   // Runs an action; any failure is shown instead of crashing. While it runs, disk checks stay quiet.
