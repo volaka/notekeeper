@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Editor } from "@tiptap/react";
 import { activeHeading, headingsOf, type Heading } from "./lib/outline";
+import { onCommand } from "./lib/commands";
 
 const KEY = "notekeeper.outlineOpen";
 const loadOpen = () => {
@@ -39,7 +40,11 @@ export default function Outline({ editor, scroller }: { editor: Editor; scroller
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const off = onCommand("toggle-outline", () => toggleRef.current());
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      off();
+    };
   }, []);
 
   // live list, debounced

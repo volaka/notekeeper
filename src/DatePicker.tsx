@@ -11,7 +11,7 @@ type Props = {
   value: Date;
   anchor: DOMRect;
   onPick: (date: Date) => void;
-  onEditText: () => void;
+  onEditText?: () => void; // without it there is no "Edit as text" button
   onClose: (refocus: boolean) => void;
 };
 
@@ -104,7 +104,7 @@ export default function DatePicker({ value, anchor, onPick, onEditText, onClose 
       <div className="dp-foot">
         <button onClick={() => onPick(today)}>Today</button>
         <button onClick={() => onPick(addDays(today, 1))}>Tomorrow</button>
-        <button className="dp-text" onClick={onEditText}>Edit as text</button>
+        {onEditText && <button className="dp-text" onClick={onEditText}>Edit as text</button>}
       </div>
     </div>
   );
