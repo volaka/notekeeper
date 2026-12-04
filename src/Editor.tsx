@@ -39,6 +39,7 @@ import AttachmentViewer from "./AttachmentViewer";
 import { isAttachmentHref, isPdfHref } from "./lib/attachmentNames";
 import { deleteAttachment, saveAttachment } from "./lib/attachments";
 import type { NoteNode } from "./lib/labels";
+import { diskState, EXTERNAL_CHANGE_EVENT } from "./lib/externalChanges";
 
 const POLL_MS = 2000;
 
@@ -77,6 +78,7 @@ export default function Editor(props: Props) {
   const [labels, setLabels] = useState<string[]>(() => labelsOf(note.frontmatter));
   const [labelInput, setLabelInput] = useState("");
   const [conflict, setConflict] = useState(false);
+  const [gone, setGone] = useState(false); // the conflict is that the file was deleted
   // raw markdown view: the textarea edits the same text that is saved
   const [backlinks, setBacklinks] = useState<NoteNode[]>([]);
   const [unlinked, setUnlinked] = useState<UnlinkedNote[]>([]);
@@ -117,6 +119,12 @@ export default function Editor(props: Props) {
   const [removed, setRemoved] = useState<string[]>([]); // ...that are gone now: ask about their files
   const scroller = useRef<HTMLDivElement>(null);
 
+  function raiseConflict(isGone: boolean) {
+    conflictRef.current = true;
+    setConflict(true);
+    setGone(isGone);
+  }
+
   async function doSave() {
     if (timer.current) {
       window.clearTimeout(timer.current);
@@ -124,6 +132,14 @@ export default function Editor(props: Props) {
     }
     // while the file changed under us, never overwrite it silently
     if (!dirty.current || conflictRef.current) return;
+    // the file changed (or vanished) since we read it: don't overwrite, let the user decide
+    if (knownMtime.current !== null) {
+      const state = diskState(knownMtime.current, await mtimeOf(path));
+      if (state !== "same") {
+        raiseConflict(state === "gone");
+        return;
+      }
+    }
     dirty.current = false;
     saving.current = true;
     // newly added (or hand-typed) names become IDs
@@ -373,7 +389,7 @@ export default function Editor(props: Props) {
     const m = await mtimeOf(path);
     if (saving.current || busyRef.current > 0) return; // the app started something while we were asking
     if (m === null) {
-      cb.current.onGone();
+      raiseConflict(true); // never recreated by autosave unless the user chooses to keep the note
       return;
     }
     if (knownMtime.current === null) {
@@ -382,8 +398,7 @@ export default function Editor(props: Props) {
     }
     if (m === knownMtime.current) return;
     if (dirty.current) {
-      conflictRef.current = true;
-      setConflict(true);
+      raiseConflict(false);
     } else {
       cb.current.onExternalChange();
     }
@@ -406,10 +421,12 @@ export default function Editor(props: Props) {
     const id = window.setInterval(() => void checkRef.current(), POLL_MS);
     const onFocus = () => void checkRef.current();
     window.addEventListener("focus", onFocus);
+    window.addEventListener(EXTERNAL_CHANGE_EVENT, onFocus); // the folder watcher saw a change
     return () => {
       alive = false;
       window.clearInterval(id);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener(EXTERNAL_CHANGE_EVENT, onFocus);
     };
   }, []);
 
@@ -422,10 +439,12 @@ export default function Editor(props: Props) {
     };
   }, []);
 
-  function keepMine() {
+  async function keepMine() {
+    knownMtime.current = await mtimeOf(path); // null when the file was deleted: saving recreates it
+    dirty.current = true; // also when nothing was edited but the user wants the deleted note back
     conflictRef.current = false;
     setConflict(false);
-    void mtimeOf(path).then((m) => (knownMtime.current = m));
+    setGone(false);
     void saveRef.current();
   }
 
@@ -686,11 +705,25 @@ export default function Editor(props: Props) {
           e.target.value = "";
         }}
       />
-      {conflict && (
+      {conflict && !gone && (
         <div className="banner">
-          <span>This note was changed outside Notekeeper while you were editing.</span>
-          <button onClick={useDisk}>Load the version on disk</button>
-          <button onClick={keepMine}>Keep mine</button>
+          <span>This note changed on disk.</span>
+          <button onClick={useDisk}>Reload</button>
+          <button onClick={() => void keepMine()}>Keep mine</button>
+        </div>
+      )}
+      {conflict && gone && (
+        <div className="banner">
+          <span>This note was deleted or moved outside Notekeeper.</span>
+          <button onClick={() => void keepMine()}>Keep it (save again)</button>
+          <button
+            onClick={() => {
+              dirty.current = false;
+              cb.current.onGone();
+            }}
+          >
+            Close note
+          </button>
         </div>
       )}
       {removed.map((href) => (
