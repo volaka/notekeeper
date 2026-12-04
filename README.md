@@ -14,8 +14,33 @@ A desktop markdown note-taking app built with [Tauri 2](https://tauri.app), Reac
 - Sidebar search (Cmd/Ctrl+K or F) and sorting by name or modified date
 - Settings: dark/light theme, indigo/teal/rose palette, text size, editor width, autosave delay, spellcheck, default sort
 - Export a note as self-contained HTML, print/save as PDF, or back up the whole notes folder as a zip (trash excluded)
+- Notes changed outside the app (another editor, sync) are picked up: the sidebar refreshes, an unchanged note reloads, and an edited one shows a "changed on disk" banner instead of being overwritten
+- Daily notes (`Daily/YYYY-MM-DD.md`, with a date picker for other days) and templates from a `Templates/` folder with `{{title}}`, `{{date}}`, `{{time}}` and `{{datetime}}` placeholders; both folders are configurable
+- Outline panel of the note's headings, with click-to-jump and the current heading highlighted
+- Code blocks with syntax highlighting, a language picker and a copy button (kept in HTML export)
+- Version history: snapshots in a hidden `.history` folder (interval and count configurable), a diff view and restore
+- Search syntax: `"exact phrase"`, `-word`, `label:x`, `folder:x`; matches are highlighted in the opened note. Find & replace inside a note
+- Command palette for every action
+- Unlinked mentions: the backlinks panel lists notes that mention this note's name without linking it, with one-click linking
+- Tasks view: open `- [ ]` items from all notes, grouped by note, label or due date, and checkable in place
+- Paste screenshots and drop files into a note: images are shown inline, other files become attachments
 
-Keyboard: Cmd/Ctrl+N new note, Cmd/Ctrl+O/P quick switcher, Cmd/Ctrl+K/F search, F2 rename.
+Keyboard:
+
+| Shortcut | Action |
+|---|---|
+| Cmd/Ctrl+N | New note |
+| Cmd/Ctrl+Shift+N | New note from template |
+| Cmd/Ctrl+D | Today's daily note |
+| Cmd/Ctrl+O or P | Quick switcher |
+| Cmd/Ctrl+Shift+P | Command palette |
+| Cmd/Ctrl+K | Search notes (also Cmd/Ctrl+F when no note is open) |
+| Cmd/Ctrl+F | Find & replace in the open note |
+| Cmd/Ctrl+Shift+O | Toggle outline |
+| Cmd/Ctrl+Shift+T | Tasks view |
+| Cmd/Ctrl+/ | Raw markdown |
+| Ctrl+Tab | Next tab |
+| F2 | Rename |
 
 App settings are stored in `~/.config/notekeeper/config.json`.
 
