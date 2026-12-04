@@ -18,6 +18,9 @@ export type Settings = {
   spellcheck: boolean;
   sort: SortMode;
   trashDays: number | null; // null = never empty the trash automatically
+  dailyFolder: string;
+  templatesFolder: string;
+  dailyTemplate: string; // name of a template for new daily notes, "" = none
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,6 +33,9 @@ export const DEFAULT_SETTINGS: Settings = {
   spellcheck: true,
   sort: "name",
   trashDays: null,
+  dailyFolder: "Daily",
+  templatesFolder: "Templates",
+  dailyTemplate: "",
 };
 
 export type Config = { notesPath: string; lastNote?: string; labelColors?: Record<string, string>; openTabs?: string[] } & Partial<Settings>;
@@ -43,6 +49,7 @@ export async function configPaths() {
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
 const num = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+const str = (v: unknown, fallback: string) => (typeof v === "string" && v.trim() ? v : fallback);
 const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
 
 export function settingsFrom(raw: Record<string, unknown>): Settings {
@@ -57,6 +64,9 @@ export function settingsFrom(raw: Record<string, unknown>): Settings {
     spellcheck: bool(raw.spellcheck, d.spellcheck),
     sort: oneOf(raw.sort, ["name", "modified"], d.sort),
     trashDays: raw.trashDays === null || raw.trashDays === undefined ? null : num(raw.trashDays, 1, 3650, 30),
+    dailyFolder: str(raw.dailyFolder, d.dailyFolder),
+    templatesFolder: str(raw.templatesFolder, d.templatesFolder),
+    dailyTemplate: typeof raw.dailyTemplate === "string" ? raw.dailyTemplate : d.dailyTemplate,
   };
 }
 

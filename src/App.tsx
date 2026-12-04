@@ -9,6 +9,9 @@ import Sidebar from "./Sidebar";
 import Tabs from "./Tabs";
 import QuickSwitcher from "./QuickSwitcher";
 import TrashDialog from "./TrashDialog";
+import TemplateDialog from "./TemplateDialog";
+import DatePicker from "./DatePicker";
+import { createFromTemplate, ensureDailyNote, listTemplates, type TemplateInfo } from "./lib/dailyFiles";
 import Welcome from "./Welcome";
 import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
 import { exportNotesZip } from "./lib/backup";
@@ -45,6 +48,8 @@ export default function App() {
   const [configFile, setConfigFile] = useState("");
   const sort = settings.sort;
   const [trashOpen, setTrashOpen] = useState(false);
+  const [tplDialog, setTplDialog] = useState<{ dir: string; templates: TemplateInfo[] } | null>(null);
+  const [dailyPicker, setDailyPicker] = useState<DOMRect | null>(null);
   const [locked, setLocked] = useState(false); // the editor is read-only while a file is renamed, moved or deleted
   const [toast, setToast] = useState<{ text: string; kind: "error" | "info" } | null>(null);
 
@@ -325,6 +330,35 @@ export default function App() {
     });
   }
 
+  // Daily notes: opens (creating if needed) the note of `date`. Plain function for a future command palette.
+  function openDailyNote(date: Date = new Date()) {
+    void attempt(async () => {
+      await flush();
+      const { path } = await ensureDailyNote(notesPath!, settings, date);
+      await refresh(notesPath!);
+      await openNote(path);
+    });
+  }
+
+  // Templates: shows the template picker; the note goes into `dir` (default: next to the open note).
+  function newFromTemplate(dir?: string) {
+    void attempt(async () => {
+      const target = dir ?? (selectedRef.current ? parentOf(selectedRef.current) : notesPath!);
+      setTplDialog({ dir: target, templates: await listTemplates(notesPath!, settings) });
+    });
+  }
+
+  function createFromTemplateNamed(template: TemplateInfo, name: string) {
+    const dir = tplDialog!.dir;
+    void attempt(async () => {
+      const path = await createFromTemplate(dir, template, name);
+      setTplDialog(null);
+      await flush();
+      await refresh(notesPath!);
+      await openNote(path);
+    });
+  }
+
   function onNewFolder(dir: string) {
     void attempt(async () => {
       const path = await createFolder(dir);
@@ -527,7 +561,11 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
-        onNewNote(selected ? parentOf(selected) : notesPath);
+        if (e.shiftKey) newFromTemplate();
+        else onNewNote(selected ? parentOf(selected) : notesPath);
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        openDailyNote();
       } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === "o" || e.key.toLowerCase() === "p")) {
         e.preventDefault();
         setSwitcherOpen((open) => !open);
@@ -541,7 +579,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [notesPath, selected]);
+  }, [notesPath, selected, settings]);
 
   if (!ready) return null;
   if (!notesPath) return <Welcome message={message} onChoose={chooseFolder} />;
@@ -556,6 +594,9 @@ export default function App() {
         onSelect={(path) => void attempt(() => openNote(path))}
         onNewNote={onNewNote}
         onNewFolder={onNewFolder}
+        onNewFromTemplate={newFromTemplate}
+        onOpenDaily={() => openDailyNote()}
+        onPickDaily={setDailyPicker}
         onRenameStart={setRenamingPath}
         onRenameCommit={onRenameCommit}
         onRenameCancel={() => setRenamingPath(null)}
@@ -633,6 +674,27 @@ export default function App() {
           onChooseFolder={() => void chooseFolder()}
           onExportZip={onExportZip}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {tplDialog && (
+        <TemplateDialog
+          templates={tplDialog.templates}
+          folderLabel={tplDialog.dir === notesPath ? "the top level" : tplDialog.dir.slice(notesPath.length + 1)}
+          templatesFolder={settings.templatesFolder}
+          onCreate={createFromTemplateNamed}
+          onClose={() => setTplDialog(null)}
+        />
+      )}
+      {dailyPicker && (
+        <DatePicker
+          value={new Date()}
+          anchor={dailyPicker}
+          onPick={(d) => {
+            setDailyPicker(null);
+            openDailyNote(d);
+          }}
+          onEditText={() => setDailyPicker(null)}
+          onClose={() => setDailyPicker(null)}
         />
       )}
       {trashOpen && (

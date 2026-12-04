@@ -402,3 +402,9 @@ body { background: var(--bg); color: var(--text); }
 .outline-item.active { color: var(--indigo); background: var(--panel-2); }
 .outline-empty { padding: 8px 16px; color: var(--muted); }
 @media print { .outline, .outline-open { display: none !important; } .editor-body { display: block; } }
+/* daily notes and templates */
+.set-input { width: 150px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 13px; outline: none; }
+.set-input:focus, .tpl-name:focus { border-color: var(--indigo); }
+.tpl-name { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font: inherit; font-size: 14px; outline: none; }
+.modal-list button.tpl-active { background: var(--panel-2); }
+.head-actions { flex-wrap: wrap; }

@@ -19,6 +19,9 @@ type Props = {
   onSelect: (path: string) => void;
   onNewNote: (dir: string) => void;
   onNewFolder: (dir: string) => void;
+  onNewFromTemplate: (dir: string) => void;
+  onOpenDaily: () => void;
+  onPickDaily: (anchor: DOMRect) => void;
   onRenameStart: (path: string) => void;
   onRenameCommit: (node: TreeNode, name: string) => void;
   onRenameCancel: () => void;
@@ -289,6 +292,7 @@ export default function Sidebar(p: Props) {
       return [
         { label: "New note", onClick: () => p.onNewNote(p.rootPath) },
         { label: "New folder", onClick: () => p.onNewFolder(p.rootPath) },
+        { label: "New from template…", onClick: () => p.onNewFromTemplate(p.rootPath) },
       ];
     }
     const common: MenuItem[] = [
@@ -302,6 +306,7 @@ export default function Sidebar(p: Props) {
       ? [
           { label: "New note here", onClick: () => p.onNewNote(node.path) },
           { label: "New folder here", onClick: () => p.onNewFolder(node.path) },
+          { label: "New from template here…", onClick: () => p.onNewFromTemplate(node.path) },
           ...common,
         ]
       : common;
@@ -326,6 +331,9 @@ export default function Sidebar(p: Props) {
         <div className="head-actions">
           <button onClick={() => p.onNewNote(p.rootPath)} title="New note">＋ Note</button>
           <button onClick={() => p.onNewFolder(p.rootPath)} title="New folder">＋ Folder</button>
+          <button onClick={() => p.onNewFromTemplate(p.rootPath)} title="New from template (⇧⌘N)">Template</button>
+          <button onClick={p.onOpenDaily} title="Open today's daily note (⌘D)">Today</button>
+          <button onClick={(e) => p.onPickDaily(e.currentTarget.getBoundingClientRect())} title="Daily note for another date" aria-label="Pick a date">▾</button>
         </div>
       </div>
 
