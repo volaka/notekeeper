@@ -22,6 +22,7 @@ import { exportHtml } from "./lib/export";
 import { editorWouldRewrite } from "./lib/markdown";
 import { chipStyle, type LabelColors } from "./lib/labelColors";
 import { findBacklinks } from "./lib/backlinks";
+import { findUnlinkedNotes, linkInNote, type UnlinkedNote } from "./lib/unlinkedFs";
 import { fuzzyFilter } from "./lib/fuzzy";
 import { ShortLinks, linkTitleProblems } from "./lib/ShortLinks";
 import { NoteMention, type MentionState } from "./lib/NoteMention";
@@ -73,6 +74,8 @@ export default function Editor(props: Props) {
   const [conflict, setConflict] = useState(false);
   // raw markdown view: the textarea edits the same text that is saved
   const [backlinks, setBacklinks] = useState<NoteNode[]>([]);
+  const [unlinked, setUnlinked] = useState<UnlinkedNote[]>([]);
+  const [backlinksTick, setBacklinksTick] = useState(0); // bumped after linking a mention: look again
   const [backlinksOpen, setBacklinksOpen] = useState(rememberBacklinksOpen);
   // a note with HTML, footnotes or reference links opens as raw markdown: the formatted editor would rewrite it
   const [source, setSource] = useState(() => editorWouldRewrite(note.body));
@@ -524,12 +527,25 @@ export default function Editor(props: Props) {
       findBacklinks(props.rootPath, props.notes, path)
         .then((list) => alive && setBacklinks(list))
         .catch(() => {});
+      findUnlinkedNotes(props.rootPath, props.notes, path, path.split("/").pop()!.replace(/\.md$/i, ""))
+        .then((list) => alive && setUnlinked(list))
+        .catch(() => {});
     }, 400);
     return () => {
       alive = false;
       window.clearTimeout(t);
     };
-  }, [props.notes, path]);
+  }, [props.notes, path, backlinksTick]);
+
+  async function linkMention(n: UnlinkedNote, which: UnlinkedNote["mentions"][number] | "all") {
+    try {
+      const title = path.split("/").pop()!.replace(/\.md$/i, "");
+      if (!(await linkInNote(n.note.path, path, title, which))) props.onInfo("That note changed; looking again.");
+    } catch (e) {
+      props.onError(e instanceof Error ? e.message : String(e));
+    }
+    setBacklinksTick((t) => t + 1);
+  }
 
   async function toggleSource() {
     const ed = editorRef.current;
@@ -744,7 +760,7 @@ export default function Editor(props: Props) {
       {mention && (
         <NotePicker items={pickerItems} index={mentionRef.current.index} x={mention.x} y={mention.y} onPick={pickNote} onHover={setMentionIndex} />
       )}
-      {backlinks.length > 0 && (
+      {(backlinks.length > 0 || unlinked.length > 0) && (
         <div className="backlinks">
           <button
             className="backlinks-head"
@@ -753,7 +769,13 @@ export default function Editor(props: Props) {
               setBacklinksOpen(!backlinksOpen);
             }}
           >
-            {backlinksOpen ? "▾" : "▸"} Linked from {backlinks.length} {backlinks.length === 1 ? "note" : "notes"}
+            {backlinksOpen ? "▾" : "▸"}{" "}
+            {[
+              backlinks.length > 0 && `Linked from ${backlinks.length} ${backlinks.length === 1 ? "note" : "notes"}`,
+              unlinked.length > 0 && `${unlinked.length} unlinked ${unlinked.length === 1 ? "mention" : "mentions"}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </button>
           {backlinksOpen && (
             <div className="backlinks-list">
@@ -761,6 +783,33 @@ export default function Editor(props: Props) {
                 <div key={n.path} className="backlink" onClick={() => props.onOpenPath(n.path)} title={n.path}>
                   <span className="backlink-name">{n.name}</span>
                   <span className="backlink-folder">{n.path.slice(props.rootPath.length + 1, n.path.length - n.name.length - 4).replace(/\/$/, "")}</span>
+                </div>
+              ))}
+              {unlinked.length > 0 && <div className="backlinks-sub">Unlinked mentions</div>}
+              {unlinked.map((n) => (
+                <div key={n.note.path} className="unlinked">
+                  <div className="unlinked-head">
+                    <span className="backlink-name" onClick={() => props.onOpenPath(n.note.path)} title={n.note.path}>
+                      {n.note.name}
+                    </span>
+                    {n.mentions.length > 1 && (
+                      <button className="unlinked-btn" onClick={() => void linkMention(n, "all")}>
+                        Link all {n.mentions.length}
+                      </button>
+                    )}
+                  </div>
+                  {n.mentions.slice(0, 5).map((m) => (
+                    <div key={m.start} className="unlinked-row">
+                      <span className="unlinked-snippet">
+                        {m.before}
+                        <mark>{m.text}</mark>
+                        {m.after}
+                      </span>
+                      <button className="unlinked-btn" onClick={() => void linkMention(n, m)}>
+                        Link
+                      </button>
+                    </div>
+                  ))}
                 </div>
               ))}
             </div>
