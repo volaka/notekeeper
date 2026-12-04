@@ -8,6 +8,8 @@ import Editor from "./Editor";
 import Sidebar from "./Sidebar";
 import Tabs from "./Tabs";
 import QuickSwitcher from "./QuickSwitcher";
+import CommandPalette from "./CommandPalette";
+import { emitCommand, useRegisterCommands } from "./lib/commands";
 import TrashDialog from "./TrashDialog";
 import Welcome from "./Welcome";
 import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
@@ -24,7 +26,8 @@ import { resolveNoteHref } from "./lib/links";
 import { fixLinksAfterMove } from "./lib/linkfix";
 import { createNote, listTree, readNote, writeNote, type Note, type TreeNode } from "./lib/notes";
 
-const parentOf = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
+const PALETTES = ["indigo", "teal", "rose"] as const;
+const parentOf =(path: string) => path.replace(/[\\/][^\\/]*$/, "");
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -39,6 +42,7 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [tabs, setTabs] = useState<string[]>([]);
   const [legacyColors, setLegacyColors] = useState<LabelColors>({}); // from config.json, until moved to labels.json
   const [labelMenu, setLabelMenu] = useState<{ label: string; x: number; y: number } | null>(null);
@@ -531,6 +535,9 @@ export default function App() {
       } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === "o" || e.key.toLowerCase() === "p")) {
         e.preventDefault();
         setSwitcherOpen((open) => !open);
+      } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
       } else if (e.ctrlKey && e.key === "Tab") {
         e.preventDefault();
         cycleTab(e.shiftKey ? -1 : 1);
@@ -542,6 +549,45 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [notesPath, selected]);
+
+  // Command palette: the app's actions (other features add theirs with useRegisterCommands too).
+  const openNode = () => allNotes.find((n) => n.path === selectedRef.current);
+  const hasNote = () => !!notesPath && !!selectedRef.current;
+  const inFolder = () => (selectedRef.current ? parentOf(selectedRef.current) : notesPath!);
+  useRegisterCommands(() => [
+    { id: "note.new", title: "New note", shortcut: "Mod+N", when: () => !!notesPath, run: () => onNewNote(inFolder()) },
+    { id: "folder.new", title: "New folder", when: () => !!notesPath, run: () => onNewFolder(inFolder()) },
+    { id: "note.rename", title: "Rename note", shortcut: "F2", when: hasNote, run: () => setRenamingPath(selectedRef.current) },
+    { id: "note.move", title: "Move note to…", when: hasNote, run: () => emitCommand("move-note") },
+    { id: "note.delete", title: "Delete note (move to trash)", when: () => !!openNode(), run: () => { const n = openNode(); if (n) onDelete(n); } },
+    { id: "note.pin", title: "Pin or unpin note", when: () => !!openNode(), run: () => { const n = openNode(); if (n) onTogglePin(n); } },
+    { id: "note.reveal", title: "Reveal note in file manager", when: hasNote, run: () => void attempt(() => revealItemInDir(selectedRef.current!)) },
+    { id: "switcher.open", title: "Go to note…", shortcut: "Mod+O", when: () => !!notesPath, run: () => setSwitcherOpen(true) },
+    { id: "search.focus", title: "Search notes", shortcut: "Mod+K", when: () => !!notesPath, run: () => emitCommand("focus-search") },
+    { id: "editor.source", title: "Toggle raw markdown", shortcut: "Mod+/", when: hasNote, run: () => emitCommand("toggle-source") },
+    { id: "editor.backlinks", title: "Toggle backlinks", when: hasNote, run: () => emitCommand("toggle-backlinks") },
+    { id: "export.html", title: "Export as HTML", when: hasNote, run: () => emitCommand("export-html") },
+    { id: "export.print", title: "Print or save as PDF", when: hasNote, run: () => emitCommand("print") },
+    { id: "backup.zip", title: "Back up notes as zip", when: () => !!notesPath, run: () => void onExportZip() },
+    { id: "settings.open", title: "Open settings", when: () => !!notesPath, run: () => setSettingsOpen(true) },
+    { id: "settings.folder", title: "Choose notes folder…", when: () => !!notesPath, run: () => void chooseFolder() },
+    {
+      id: "theme.toggle",
+      title: "Toggle dark / light theme",
+      when: () => !!notesPath,
+      run: () => updateSettings({ theme: settings.theme === "dark" ? "light" : "dark" }),
+    },
+    {
+      id: "palette.cycle",
+      title: "Cycle color palette",
+      when: () => !!notesPath,
+      run: () => updateSettings({ palette: PALETTES[(PALETTES.indexOf(settings.palette) + 1) % PALETTES.length] }),
+    },
+    { id: "trash.open", title: "Open trash", when: () => !!notesPath, run: () => setTrashOpen(true) },
+    { id: "tab.close", title: "Close tab", when: hasNote, run: () => closeTab(selectedRef.current!) },
+    { id: "tab.next", title: "Next tab", shortcut: "Ctrl+Tab", when: () => tabsRef.current.length > 1, run: () => cycleTab(1) },
+    { id: "tab.prev", title: "Previous tab", shortcut: "Ctrl+Shift+Tab", when: () => tabsRef.current.length > 1, run: () => cycleTab(-1) },
+  ]);
 
   if (!ready) return null;
   if (!notesPath) return <Welcome message={message} onChoose={chooseFolder} />;
@@ -624,6 +670,7 @@ export default function App() {
           }}
         />
       )}
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       {settingsOpen && (
         <SettingsDialog
           settings={settings}

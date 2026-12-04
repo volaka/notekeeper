@@ -22,6 +22,7 @@ import { exportHtml } from "./lib/export";
 import { editorWouldRewrite } from "./lib/markdown";
 import { chipStyle, type LabelColors } from "./lib/labelColors";
 import { findBacklinks } from "./lib/backlinks";
+import { onCommand } from "./lib/commands";
 import { fuzzyFilter } from "./lib/fuzzy";
 import { ShortLinks, linkTitleProblems } from "./lib/ShortLinks";
 import { NoteMention, type MentionState } from "./lib/NoteMention";
@@ -583,6 +584,24 @@ export default function Editor(props: Props) {
       cb.current.onError(`Could not open the print dialog: ${e}. You can still use the HTML export.`);
     }
   }
+
+  // command palette actions that live in this component
+  const paletteActions = useRef({ exportHtml: onExportHtml, print: onPrint });
+  paletteActions.current = { exportHtml: onExportHtml, print: onPrint };
+  useEffect(() => {
+    const offs = [
+      onCommand("toggle-source", () => void toggleRef.current()),
+      onCommand("toggle-backlinks", () =>
+        setBacklinksOpen((open) => {
+          rememberBacklinksOpen = !open;
+          return !open;
+        })
+      ),
+      onCommand("export-html", () => void paletteActions.current.exportHtml()),
+      onCommand("print", () => void paletteActions.current.print()),
+    ];
+    return () => offs.forEach((off) => off());
+  }, []);
 
   // the note may have changed while the picker was open (reloaded from disk): only touch the date that was clicked
   const stillThere = (d: ClickedDate) => d.to <= editor!.state.doc.content.size && editor!.state.doc.textBetween(d.from, d.to) === d.text;

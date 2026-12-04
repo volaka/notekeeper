@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TreeNode } from "./lib/notes";
+import { onCommand } from "./lib/commands";
 import type { SortMode } from "./lib/config";
 import { isInside } from "./lib/fsops";
 import { buildLabelTree, collectLabels, flattenNotes, matchesLabel, type LabelNode } from "./lib/labels";
@@ -222,6 +223,22 @@ export default function Sidebar(p: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // command palette: "Search notes" / "Move note to…" for the open note
+  const focusSearch = () => {
+    searchInput.current?.focus();
+    searchInput.current?.select();
+  };
+  const moveOpenNote = () => {
+    const node = flattenNotes(p.tree).find((n) => n.path === p.selected);
+    if (node) setMoving(node);
+  };
+  const paletteRef = useRef({ focusSearch, moveOpenNote });
+  paletteRef.current = { focusSearch, moveOpenNote };
+  useEffect(() => {
+    const offs = [onCommand("focus-search", () => paletteRef.current.focusSearch()), onCommand("move-note", () => paletteRef.current.moveOpenNote())];
+    return () => offs.forEach((off) => off());
   }, []);
 
   // Search: debounced; a counter drops results of outdated queries.
