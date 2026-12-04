@@ -3,6 +3,8 @@ import type { TreeNode } from "./lib/notes";
 import type { SortMode } from "./lib/config";
 import { isInside } from "./lib/fsops";
 import { buildLabelTree, collectLabels, flattenNotes, matchesLabel, type LabelNode } from "./lib/labels";
+import { parseQuery } from "./lib/searchQuery";
+import { requestHighlight } from "./lib/searchHighlight";
 import { searchNotes, type SearchResult } from "./lib/search";
 import { sortNotes, sortTree } from "./lib/sort";
 import { chipStyle, type LabelColors } from "./lib/labelColors";
@@ -210,11 +212,14 @@ export default function Sidebar(p: Props) {
   const shownTree = useMemo(() => sortTree(p.tree, p.sort), [p.tree, p.sort]);
   const pinned = useMemo(() => sortNotes(flattenNotes(p.tree).filter((n) => n.pinned), "name"), [p.tree]);
 
-  // Cmd/Ctrl+K or +F jumps to the search box
+  // Cmd/Ctrl+K jumps to the search box; Cmd/Ctrl+F too, but only with no note open (otherwise it is the note's find bar)
   const searchInput = useRef<HTMLInputElement>(null);
+  const noteOpen = useRef(false);
+  noteOpen.current = p.selected !== null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && ["k", "f"].includes(e.key.toLowerCase())) {
+      const k = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && (k === "k" || (k === "f" && !noteOpen.current))) {
         e.preventDefault();
         searchInput.current?.focus();
         searchInput.current?.select();
@@ -233,11 +238,11 @@ export default function Sidebar(p: Props) {
       return;
     }
     const t = window.setTimeout(async () => {
-      const found = await searchNotes(p.tree, query, labelFilter);
+      const found = await searchNotes(p.tree, query, labelFilter, p.rootPath);
       if (seq === searchSeq.current) setResults(found);
     }, 200);
     return () => window.clearTimeout(t);
-  }, [query, p.tree, labelFilter]);
+  }, [query, p.tree, labelFilter, p.rootPath]);
 
   const parentOf = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
   const canDrop = (dest: string) => !!dragging && dest !== parentOf(dragging.path) && !isInside(dest, dragging.path);
@@ -334,6 +339,7 @@ export default function Sidebar(p: Props) {
           ref={searchInput}
           value={query}
           placeholder="Search notes…  (⌘K)"
+          title={'Search syntax: word  "exact phrase"  -exclude  label:name  folder:path'}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         />
@@ -359,7 +365,10 @@ export default function Sidebar(p: Props) {
               <div
                 key={note.path}
                 className={"result" + (p.selected === note.path ? " selected" : "")}
-                onClick={() => p.selected !== note.path && p.onSelect(note.path)}
+                onClick={() => {
+                  requestHighlight(note.path, parseQuery(query).terms); // the editor marks the matched words
+                  if (p.selected !== note.path) p.onSelect(note.path);
+                }}
                 onContextMenu={(e) => openMenu(e, note)}
               >
                 <div className="result-title">

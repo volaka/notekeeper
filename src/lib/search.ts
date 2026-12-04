@@ -1,6 +1,7 @@
 import { mtimeOf, readNote } from "./notes";
 import { flattenNotes, matchesLabel, type NoteNode } from "./labels";
 import type { TreeNode } from "./notes";
+import { isEmptyQuery, noteMatches, parseQuery } from "./searchQuery";
 
 // Text of each note, remembered until the file's modified time changes (so a second search doesn't re-read everything).
 const bodies = new Map<string, { mtime: number; body: string }>();
@@ -16,26 +17,29 @@ async function bodyOf(path: string): Promise<string> {
 
 export type SearchResult = { note: NoteNode; snippet: string };
 
-// Words are ANDed, case-insensitive; matches title, labels and content.
-export async function searchNotes(tree: TreeNode[], query: string, labelFilter: string | null): Promise<SearchResult[]> {
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return [];
+// Syntax: see parseQuery (phrases, label:, folder:, -exclusions). `rootPath` is needed for folder: filters.
+export async function searchNotes(tree: TreeNode[], query: string, labelFilter: string | null, rootPath = ""): Promise<SearchResult[]> {
+  const q = parseQuery(query);
+  if (isEmptyQuery(q)) return [];
+  const needsBody = q.terms.length > 0 || q.excluded.length > 0;
 
   const candidates = flattenNotes(tree).filter((n) => !labelFilter || matchesLabel(n.labels, labelFilter));
 
   const found = await Promise.all(
     candidates.map(async (note) => {
       let body = "";
-      try {
-        body = await bodyOf(note.path);
-      } catch {
-        // unreadable note: it can still match by title or label
+      if (needsBody) {
+        try {
+          body = await bodyOf(note.path);
+        } catch {
+          // unreadable note: it can still match by title or label
+        }
       }
-      const meta = (note.name + " " + note.labels.join(" ")).toLowerCase();
-      const text = body.toLowerCase();
-      if (!terms.every((t) => meta.includes(t) || text.includes(t))) return null;
-      const titleHit = terms.some((t) => note.name.toLowerCase().includes(t));
-      return { note, snippet: makeSnippet(body, terms), titleHit };
+      const rel = rootPath ? note.path.slice(rootPath.length + 1) : "";
+      const folder = rel.replace(/\\/g, "/").split("/").slice(0, -1).join("/");
+      if (!noteMatches(q, { name: note.name, labels: note.labels, folder, body })) return null;
+      const titleHit = q.terms.some((t) => note.name.toLowerCase().includes(t));
+      return { note, snippet: makeSnippet(body, q.terms), titleHit };
     })
   );
 

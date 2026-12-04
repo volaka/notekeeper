@@ -29,6 +29,9 @@ import NotePreview, { type PreviewData } from "./NotePreview";
 import NotePicker, { type PickerItem } from "./NotePicker";
 import { noteBaseOf } from "./lib/assets";
 import { exists } from "@tauri-apps/plugin-fs";
+import FindBar from "./FindBar";
+import { FindReplace, setHighlights, scrollToCurrent } from "./lib/FindReplace";
+import { onHighlightRequest, takeHighlight } from "./lib/searchHighlight";
 import AttachmentViewer from "./AttachmentViewer";
 import { isAttachmentHref, isPdfHref } from "./lib/attachmentNames";
 import { deleteAttachment, saveAttachment } from "./lib/attachments";
@@ -88,6 +91,7 @@ export default function Editor(props: Props) {
   const linkPopRef = useRef(linkPop);
   linkPopRef.current = linkPop;
   const [preview, setPreview] = useState<PreviewData | null>(null);
+  const [find, setFindOpen] = useState<{ initial: string; tick: number } | null>(null); // find & replace bar
 
   const cb = useRef(props);
   cb.current = props;
@@ -259,6 +263,7 @@ export default function Editor(props: Props) {
       TableCell,
       NoteImage(noteDirOf(path)),
       ShortLinks,
+      FindReplace,
       PrettyDates.configure({ onPick: setPickedDate }),
       NoteMention({
         onChange: (st) => {
@@ -566,6 +571,48 @@ export default function Editor(props: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Cmd/Ctrl+F: find in this note (the sidebar's search keeps Cmd/Ctrl+K)
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        const ed = editorRef.current;
+        if (!ed) return;
+        if (sourceRef.current) return cb.current.onInfo("Find is not available in raw markdown mode. Switch back with ⌘/.");
+        const { from, to } = ed.state.selection;
+        const picked = from !== to ? ed.state.doc.textBetween(from, to, "\n") : "";
+        setFindOpen((f) => ({ initial: picked && !picked.includes("\n") ? picked : (f?.initial ?? ""), tick: (f?.tick ?? 0) + 1 }));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // a note opened from the sidebar search: highlight the searched words and scroll to the first
+  useEffect(() => {
+    if (!editor) return;
+    const apply = (terms: string[]) => {
+      if (sourceRef.current || editor.isDestroyed) return;
+      setFindOpen(null);
+      setHighlights(editor, terms);
+      scrollToCurrent(editor);
+    };
+    const first = takeHighlight(path);
+    // (the editor tidies the loaded note right after it is created: wait for that)
+    const t = first ? window.setTimeout(() => apply(first), 80) : 0;
+    const off = onHighlightRequest((p, terms) => {
+      if (p !== path) return false;
+      apply(terms);
+      return true;
+    });
+    return () => {
+      window.clearTimeout(t);
+      off();
+    };
+  }, [editor, path]);
+
   async function onExportHtml() {
     try {
       const out = await exportHtml(editor!, noteDirOf(path), noteBaseOf(path));
@@ -710,6 +757,9 @@ export default function Editor(props: Props) {
             }}
           />
         </div>
+      )}
+      {find && !source && (
+        <FindBar editor={editor} initial={find.initial} focusTick={find.tick} readOnly={props.locked} onClose={() => setFindOpen(null)} />
       )}
       <div className="editor-content" ref={scroller} style={source ? { display: "none" } : undefined}>
         <EditorContent editor={editor} />
