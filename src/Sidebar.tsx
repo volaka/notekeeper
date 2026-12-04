@@ -33,6 +33,7 @@ type Props = {
   onSortChange: (mode: SortMode) => void;
   onTogglePin: (node: Extract<TreeNode, { kind: "note" }>) => void;
   onOpenSettings: () => void;
+  onOpenTasks: () => void;
   labelColors: LabelColors;
   onLabelMenu: (label: string, x: number, y: number) => void;
 };
@@ -434,6 +435,7 @@ export default function Sidebar(p: Props) {
       )}
 
       <div className="sidebar-foot">
+        <button className="link" onClick={p.onOpenTasks} title="Tasks (Ctrl/Cmd+Shift+T)">Tasks</button>
         <button className="link" onClick={p.onOpenTrash}>Trash</button>
         <button className="link" onClick={p.onOpenSettings}>Settings</button>
       </div>
