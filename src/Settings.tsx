@@ -131,6 +131,20 @@ export default function SettingsDialog({ settings: s, notesPath, configFile, onC
             options={[{ id: 0, label: "Never" }, { id: 7, label: "7 days" }, { id: 30, label: "30 days" }, { id: 90, label: "90 days" }]}
           />
         </Row>
+        <Row label="Version history" hint="Keep a snapshot of a note at most this often when it is saved (in .history, not part of backups)">
+          <Seg<number>
+            value={s.historyMinutes}
+            onPick={(historyMinutes) => onChange({ historyMinutes })}
+            options={[{ id: 1, label: "1 min" }, { id: 5, label: "5 min" }, { id: 15, label: "15 min" }, { id: 60, label: "1 hour" }]}
+          />
+        </Row>
+        <Row label="Versions kept per note">
+          <Seg<number>
+            value={s.historyKeep}
+            onPick={(historyKeep) => onChange({ historyKeep })}
+            options={[{ id: 10, label: "10" }, { id: 50, label: "50" }, { id: 100, label: "100" }, { id: 500, label: "500" }]}
+          />
+        </Row>
         <Row label="Backup" hint="One zip with all notes and images (without the trash)">
           <button className="set-btn" disabled={exporting} onClick={() => void exportZip()}>
             {exporting ? "Exporting…" : "Export as zip…"}

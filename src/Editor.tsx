@@ -9,6 +9,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { ask } from "@tauri-apps/plugin-dialog";
 import Toolbar from "./Toolbar";
 import TableControls from "./TableControls";
+import { snapshotBeforeSave } from "./lib/historyStore";
 import { labelsOf, mtimeOf, readNote, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
 import { displayName, isLabelId, type Registry } from "./lib/labelRegistry";
@@ -133,6 +134,7 @@ export default function Editor(props: Props) {
     if (labelsRef.current.length > 0) frontmatter.labels = labelsRef.current;
     else delete frontmatter.labels;
     try {
+      await snapshotBeforeSave(cb.current.rootPath, path);
       await writeNote(path, { frontmatter, body: bodyRef.current });
       knownMtime.current = await mtimeOf(path);
       setStatus(dirty.current ? "saving" : "saved");

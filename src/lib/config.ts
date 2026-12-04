@@ -18,6 +18,8 @@ export type Settings = {
   spellcheck: boolean;
   sort: SortMode;
   trashDays: number | null; // null = never empty the trash automatically
+  historyMinutes: number; // at most one version snapshot per note in this time
+  historyKeep: number; // snapshots kept per note
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,6 +32,8 @@ export const DEFAULT_SETTINGS: Settings = {
   spellcheck: true,
   sort: "name",
   trashDays: null,
+  historyMinutes: 5,
+  historyKeep: 50,
 };
 
 export type Config = { notesPath: string; lastNote?: string; labelColors?: Record<string, string>; openTabs?: string[] } & Partial<Settings>;
@@ -57,6 +61,8 @@ export function settingsFrom(raw: Record<string, unknown>): Settings {
     spellcheck: bool(raw.spellcheck, d.spellcheck),
     sort: oneOf(raw.sort, ["name", "modified"], d.sort),
     trashDays: raw.trashDays === null || raw.trashDays === undefined ? null : num(raw.trashDays, 1, 3650, 30),
+    historyMinutes: num(raw.historyMinutes, 0, 1440, d.historyMinutes),
+    historyKeep: Math.round(num(raw.historyKeep, 1, 1000, d.historyKeep)),
   };
 }
 

@@ -2,6 +2,7 @@ import { basename, join } from "@tauri-apps/api/path";
 import { exists, mkdir, readDir, readTextFile, remove, rename } from "@tauri-apps/plugin-fs";
 import { writeTextAtomic } from "./atomic";
 import { assetsFolderName, noteBaseOf, noteDirOf } from "./assets";
+import { deleteHistory, moveHistory } from "./historyStore";
 
 const norm = (p: string) => p.replace(/\\/g, "/");
 
@@ -123,6 +124,7 @@ export async function trashEntry(root: string, path: string, kind: "note" | "fol
   const target = await uniqueChild(trash, baseFor(await basename(path), kind), extFor(kind));
   if (kind === "note") await relocateNote(path, target);
   else await rename(path, target);
+  await moveHistory(root, path, target); // the version history waits in .history/.trash until the note is restored
   try {
     const meta = await readTrashMeta(root);
     meta[await basename(target)] = Date.now();
@@ -149,6 +151,7 @@ export async function restoreEntry(root: string, item: TrashItem): Promise<void>
   const target = await uniqueChild(root, item.name, extFor(item.kind));
   if (item.kind === "note") await relocateNote(item.path, target);
   else await rename(item.path, target);
+  await moveHistory(root, item.path, target);
   await forgetDeleted(root, item.path).catch(() => {});
 }
 
@@ -160,6 +163,7 @@ export async function purgeEntry(item: TrashItem): Promise<void> {
     await remove(item.path);
     if (await exists(assets)) await remove(assets, { recursive: true });
   }
+  await deleteHistory(trashRootOf(item.path), item.path);
   await forgetDeleted(trashRootOf(item.path), item.path).catch(() => {});
 }
 
@@ -191,4 +195,5 @@ export async function autoEmptyTrash(root: string, days: number): Promise<number
 export async function emptyTrash(root: string): Promise<void> {
   const dir = await join(root, TRASH);
   if (await exists(dir)) await remove(dir, { recursive: true });
+  await deleteHistory(root, dir);
 }

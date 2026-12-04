@@ -30,6 +30,7 @@ type Props = {
   onSortChange: (mode: SortMode) => void;
   onTogglePin: (node: Extract<TreeNode, { kind: "note" }>) => void;
   onOpenSettings: () => void;
+  onHistory: (node: Extract<TreeNode, { kind: "note" }>) => void;
   labelColors: LabelColors;
   onLabelMenu: (label: string, x: number, y: number) => void;
 };
@@ -294,6 +295,7 @@ export default function Sidebar(p: Props) {
     const common: MenuItem[] = [
       { label: "Reveal in Finder", onClick: () => p.onReveal(node) },
       ...(node.kind === "note" ? [{ label: node.pinned ? "Unpin" : "Pin to top", onClick: () => p.onTogglePin(node) }] : []),
+      ...(node.kind === "note" ? [{ label: "History…", onClick: () => p.onHistory(node) }] : []),
       { label: "Rename", onClick: () => p.onRenameStart(node.path) },
       { label: "Move to…", onClick: () => setMoving(node) },
       { label: "Delete", danger: true, onClick: () => p.onDelete(node) },

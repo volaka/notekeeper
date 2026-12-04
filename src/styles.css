@@ -387,3 +387,16 @@ body { background: var(--bg); color: var(--text); }
 .dp-foot { display: flex; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .dp-foot button { padding: 5px 10px; font-size: 12px; }
 .datepicker .dp-text { margin-left: auto; color: var(--muted); }
+
+/* version history */
+.modal.history { width: 720px; max-width: 92vw; height: 70vh; }
+.history-body { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.history-list { width: 200px; flex-shrink: 0; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.history-item { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; padding: 6px 10px; cursor: pointer; }
+.history-item:hover { background: var(--panel-2); }
+.history-item.on { background: var(--indigo); color: #fff; }
+.history-diff { flex: 1; min-width: 0; overflow: auto; border: 1px solid var(--border); border-radius: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 6px 0; }
+.diff-line { white-space: pre-wrap; word-break: break-word; padding: 0 10px; min-height: 1.4em; }
+.diff-line.add { background: rgba(80, 180, 100, 0.2); }
+.diff-line.del { background: rgba(220, 90, 90, 0.2); }
+.diff-line.same { color: var(--muted); }
