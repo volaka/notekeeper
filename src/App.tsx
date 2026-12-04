@@ -9,6 +9,9 @@ import Sidebar from "./Sidebar";
 import Tabs from "./Tabs";
 import QuickSwitcher from "./QuickSwitcher";
 import TrashDialog from "./TrashDialog";
+import TasksDialog from "./TasksDialog";
+import { toggleTaskInFile } from "./lib/tasksScan";
+import type { NoteTask } from "./lib/tasks";
 import Welcome from "./Welcome";
 import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
 import { exportNotesZip } from "./lib/backup";
@@ -45,6 +48,7 @@ export default function App() {
   const [configFile, setConfigFile] = useState("");
   const sort = settings.sort;
   const [trashOpen, setTrashOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
   const [locked, setLocked] = useState(false); // the editor is read-only while a file is renamed, moved or deleted
   const [toast, setToast] = useState<{ text: string; kind: "error" | "info" } | null>(null);
 
@@ -512,6 +516,44 @@ export default function App() {
     });
   }
 
+  // Checking a task in the Tasks view: only that line of the file changes. The open note is flushed first (so its
+  // pending edits are in the file we patch) and reloaded after (tabs hold only paths; the editor holds the open note).
+  async function onToggleTask(task: NoteTask) {
+    await attempt(async () => {
+      if (selectedRef.current === task.path) await flush();
+      if (!(await toggleTaskInFile(task))) {
+        showInfo(`“${task.noteName}” changed since the tasks were read. The list was refreshed.`);
+        return;
+      }
+      if (selectedRef.current === task.path) {
+        setNote(await readNote(task.path));
+        setVersion((v) => v + 1);
+      }
+      await refresh(notesPath!).catch(() => {});
+    });
+  }
+
+  // Open the note of a task and scroll to it (best effort: the n-th task item of the editor).
+  function onOpenTask(task: NoteTask) {
+    setTasksOpen(false);
+    void attempt(async () => {
+      if (selectedRef.current !== task.path) {
+        await flush();
+        await openNote(task.path);
+      }
+      for (let i = 0; i < 20; i++) {
+        const el = document.querySelectorAll(".ProseMirror li[data-type='taskItem']")[task.index];
+        if (el && selectedRef.current === task.path) {
+          el.scrollIntoView({ block: "center" });
+          el.classList.add("task-flash");
+          window.setTimeout(() => el.classList.remove("task-flash"), 1500);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    });
+  }
+
   function onGone() {
     const gone = selectedRef.current;
     if (gone) setTabList(tabsRef.current.filter((p) => p !== gone));
@@ -534,6 +576,9 @@ export default function App() {
       } else if (e.ctrlKey && e.key === "Tab") {
         e.preventDefault();
         cycleTab(e.shiftKey ? -1 : 1);
+      } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "t") {
+        e.preventDefault();
+        setTasksOpen((open) => !open);
       } else if (e.key === "F2" && selected) {
         e.preventDefault();
         setRenamingPath(selected);
@@ -567,6 +612,7 @@ export default function App() {
         onSortChange={onSortChange}
         onTogglePin={onTogglePin}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenTasks={() => setTasksOpen(true)}
         labelColors={labelColors}
         onLabelMenu={(label, x, y) => setLabelMenu({ label, x, y })}
       />
@@ -633,6 +679,15 @@ export default function App() {
           onChooseFolder={() => void chooseFolder()}
           onExportZip={onExportZip}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {tasksOpen && (
+        <TasksDialog
+          notes={allNotes}
+          onToggle={onToggleTask}
+          onOpen={onOpenTask}
+          onClose={() => setTasksOpen(false)}
+          onError={showError}
         />
       )}
       {trashOpen && (

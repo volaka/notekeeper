@@ -387,3 +387,18 @@ body { background: var(--bg); color: var(--text); }
 .dp-foot { display: flex; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .dp-foot button { padding: 5px 10px; font-size: 12px; }
 .datepicker .dp-text { margin-left: auto; color: var(--muted); }
+
+/* tasks view */
+.modal.tasks-modal { width: 640px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); }
+.tasks-controls { display: flex; gap: 16px; align-items: center; font-size: 13px; color: var(--muted); }
+.tasks-controls select { background: var(--panel-2); color: var(--text); border: 0; border-radius: 6px; padding: 3px 6px; font: inherit; }
+.tasks-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+.task-row { display: flex; align-items: center; gap: 8px; padding: 2px 6px; border-radius: 6px; }
+.task-row:hover { background: var(--panel-2); }
+.tasks-modal .task-text { flex: 1; text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; padding: 3px 0; }
+.tasks-modal .task-text.done { text-decoration: line-through; color: var(--muted); }
+.task-due { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.task-due.overdue { color: #e07a7a; }
+.task-due.today { color: var(--indigo); }
+.task-note { font-size: 12px; color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ProseMirror li.task-flash { background: rgba(120, 120, 255, 0.25); border-radius: 4px; }
