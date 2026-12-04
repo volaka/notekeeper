@@ -387,3 +387,18 @@ body { background: var(--bg); color: var(--text); }
 .dp-foot { display: flex; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .dp-foot button { padding: 5px 10px; font-size: 12px; }
 .datepicker .dp-text { margin-left: auto; color: var(--muted); }
+
+/* ---- outline ---- */
+.editor-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.outline { width: 220px; flex-shrink: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--panel); font-size: 13px; }
+.outline-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 8px 7px 16px; color: var(--muted); }
+.outline-head button, .outline-open { border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; border-radius: 6px; }
+.outline-head button { width: 24px; height: 24px; }
+.outline-head button:hover, .outline-open:hover { background: var(--panel-2); color: var(--text); }
+.outline-open { position: absolute; top: 8px; right: 16px; z-index: 5; padding: 3px 8px; font-size: 12px; background: var(--panel); border: 1px solid var(--border); }
+.outline-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.outline-item { padding: 4px 8px; border-radius: 6px; cursor: pointer; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.outline-item:hover { background: var(--panel-2); }
+.outline-item.active { color: var(--indigo); background: var(--panel-2); }
+.outline-empty { padding: 8px 16px; color: var(--muted); }
+@media print { .outline, .outline-open { display: none !important; } .editor-body { display: block; } }

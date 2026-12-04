@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ask } from "@tauri-apps/plugin-dialog";
 import Toolbar from "./Toolbar";
+import Outline from "./Outline";
 import TableControls from "./TableControls";
 import { labelsOf, mtimeOf, readNote, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
@@ -711,9 +712,12 @@ export default function Editor(props: Props) {
           />
         </div>
       )}
-      <div className="editor-content" ref={scroller} style={source ? { display: "none" } : undefined}>
-        <EditorContent editor={editor} />
-        <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
+      <div className="editor-body" style={source ? { display: "none" } : undefined}>
+        <div className="editor-content" ref={scroller}>
+          <EditorContent editor={editor} />
+          <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
+        </div>
+        {!source && <Outline editor={editor} scroller={scroller} />}
       </div>
       {pickedDate && !source && !props.locked && (
         <DatePicker
