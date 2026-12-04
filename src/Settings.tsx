@@ -131,6 +131,15 @@ export default function SettingsDialog({ settings: s, notesPath, configFile, onC
             options={[{ id: 0, label: "Never" }, { id: 7, label: "7 days" }, { id: 30, label: "30 days" }, { id: 90, label: "90 days" }]}
           />
         </Row>
+        <Row label="Daily notes folder" hint="Cmd/Ctrl+D opens today's note here (YYYY-MM-DD.md)">
+          <input className="set-input" value={s.dailyFolder} onChange={(e) => onChange({ dailyFolder: e.target.value })} />
+        </Row>
+        <Row label="Templates folder" hint="Notes in this folder are templates">
+          <input className="set-input" value={s.templatesFolder} onChange={(e) => onChange({ templatesFolder: e.target.value })} />
+        </Row>
+        <Row label="Daily note template" hint="Template name, empty = none">
+          <input className="set-input" value={s.dailyTemplate} onChange={(e) => onChange({ dailyTemplate: e.target.value })} />
+        </Row>
         <Row label="Backup" hint="One zip with all notes and images (without the trash)">
           <button className="set-btn" disabled={exporting} onClick={() => void exportZip()}>
             {exporting ? "Exporting…" : "Export as zip…"}

@@ -387,3 +387,10 @@ body { background: var(--bg); color: var(--text); }
 .dp-foot { display: flex; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .dp-foot button { padding: 5px 10px; font-size: 12px; }
 .datepicker .dp-text { margin-left: auto; color: var(--muted); }
+
+/* daily notes and templates */
+.set-input { width: 150px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 13px; outline: none; }
+.set-input:focus, .tpl-name:focus { border-color: var(--indigo); }
+.tpl-name { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font: inherit; font-size: 14px; outline: none; }
+.modal-list button.tpl-active { background: var(--panel-2); }
+.head-actions { flex-wrap: wrap; }
