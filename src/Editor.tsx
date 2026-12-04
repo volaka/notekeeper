@@ -10,6 +10,8 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import Toolbar from "./Toolbar";
 import Outline from "./Outline";
 import TableControls from "./TableControls";
+import CodeBlockControls from "./CodeBlockControls";
+import { HighlightedCodeBlock } from "./lib/codeBlock";
 import { labelsOf, mtimeOf, readNote, writeNote, type Note } from "./lib/notes";
 import { normalizeLabel } from "./lib/labels";
 import { displayName, isLabelId, type Registry } from "./lib/labelRegistry";
@@ -255,7 +257,8 @@ export default function Editor(props: Props) {
 
   const extensions = useMemo(
     () => [
-      StarterKit.configure({ link: { openOnClick: false } }),
+      StarterKit.configure({ link: { openOnClick: false }, codeBlock: false }),
+      HighlightedCodeBlock,
       Markdown,
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -732,6 +735,7 @@ export default function Editor(props: Props) {
         <div className="editor-content" ref={scroller}>
           <EditorContent editor={editor} />
           <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
+          <CodeBlockControls editor={editor} scroller={scroller} onInfo={(m) => cb.current.onInfo(m)} />
         </div>
         {!source && <Outline editor={editor} scroller={scroller} />}
       </div>
