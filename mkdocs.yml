@@ -13,6 +13,7 @@ exclude_docs: |
 theme:
   name: material
   variant: modern
+  logo: assets/images/logo.png
   features:
     - navigation.sections
     - navigation.indexes
@@ -35,6 +36,10 @@ theme:
       toggle:
         icon: lucide/sun
         name: Switch to light mode
+
+extra_css:
+  - stylesheets/family.css
+  - stylesheets/accent.css
 
 markdown_extensions:
   - admonition
