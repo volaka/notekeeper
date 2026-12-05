@@ -43,7 +43,7 @@ const titles = new Map<string, string | null>();
 const pending = new Set<string>();
 
 // Editor sets this so a real failure (offline, blocked, plugin missing) is shown once instead of staying silent.
-// Settings → "Web link titles": when false the app never goes online.
+// Settings → "Web link titles": when false no page titles are looked up.
 export const linkTitleSettings = { enabled: true };
 
 export const linkTitleProblems: { handler: ((message: string) => void) | null; reported: boolean } = { handler: null, reported: false };

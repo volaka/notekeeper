@@ -10,7 +10,7 @@ A desktop markdown note-taking app built with [Tauri 2](https://tauri.app), Reac
 - Folders, rename (F2), drag-and-drop move, and a hidden `.trash` folder with optional auto-empty
 - Labels with a registry, rename and customizable colors; pinned notes and note icons
 - `@` note links with preview cards, a backlinks panel, and links that are rewritten when a note or folder is renamed or moved
-- Web links shown as chips; page titles are fetched online (can be turned off in Settings)
+- Web links shown as chips; page titles can be fetched online (off by default; turn it on in Settings)
 - Attachments and an attachment viewer
 - Tabs (Ctrl+Tab to cycle) and a quick switcher (Cmd/Ctrl+O or P)
 - Sidebar search (Cmd/Ctrl+K or F) and sorting by name or modified date

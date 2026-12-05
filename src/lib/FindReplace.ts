@@ -13,6 +13,10 @@ export type FindState = { mode: FindMode; terms: string[]; caseSensitive: boolea
 
 export const findKey = new PluginKey<FindState>("findReplace");
 
+// TipTap's trailing-paragraph plugin reacts to any transaction; showing or moving highlights must not make it
+// change (and so re-save) the note.
+const SKIP_TRAILING = "skipTrailingNode";
+
 type Meta = { mode?: FindMode; terms?: string[]; caseSensitive?: boolean; current?: number; after?: number };
 
 // Matches are searched in each text block on its own (so never across paragraphs).
@@ -73,7 +77,8 @@ export const FindReplace = Extension.create({
             }
             if (!tr.docChanged || prev.mode === "none") return prev;
             if (prev.mode === "highlight") {
-              if (tr.getMeta("preventUpdate")) return { ...prev, deco: prev.deco.map(tr.mapping, tr.doc) }; // a silent reload, not an edit
+              // appended by a plugin (e.g. the trailing paragraph): the user's own change, if any, was already seen
+              if (tr.getMeta("preventUpdate") || tr.getMeta("appendedTransaction")) return { ...prev, deco: prev.deco.map(tr.mapping, tr.doc) }; // not an edit
               return EMPTY(state.doc); // the user edited: the highlights are done
             }
             const matches = computeMatches(state.doc, prev.terms, prev.caseSensitive);
@@ -84,7 +89,7 @@ export const FindReplace = Extension.create({
           decorations: (state) => findKey.getState(state)?.deco,
           handleKeyDown(view, event) {
             if (event.key === "Escape" && findKey.getState(view.state)?.mode === "highlight") {
-              view.dispatch(view.state.tr.setMeta(findKey, { mode: "none" } satisfies Meta));
+              view.dispatch(view.state.tr.setMeta(findKey, { mode: "none" } satisfies Meta).setMeta(SKIP_TRAILING, true));
             }
             return false;
           },
@@ -100,7 +105,7 @@ export function getFindState(state: EditorState): FindState | undefined {
 
 function send(editor: Editor, meta: Meta) {
   if (editor.isDestroyed) return;
-  editor.view.dispatch(editor.state.tr.setMeta(findKey, meta));
+  editor.view.dispatch(editor.state.tr.setMeta(findKey, meta).setMeta(SKIP_TRAILING, true));
 }
 
 export const setFind = (editor: Editor, terms: string[], caseSensitive: boolean) => send(editor, { mode: "find", terms, caseSensitive });

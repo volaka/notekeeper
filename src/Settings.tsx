@@ -113,7 +113,7 @@ export default function SettingsDialog({ settings: s, notesPath, configFile, onC
         <Row label="Spellcheck">
           <Seg<string> value={s.spellcheck ? "on" : "off"} onPick={(v) => onChange({ spellcheck: v === "on" })} options={[{ id: "on", label: "On" }, { id: "off", label: "Off" }]} />
         </Row>
-        <Row label="Web link titles" hint="Look up the page title for pasted links. Off = the app never goes online.">
+        <Row label="Web link titles" hint="Look up the page title for pasted links (goes online). Images linked by web address load either way.">
           <Seg<string> value={s.linkTitles ? "on" : "off"} onPick={(v) => onChange({ linkTitles: v === "on" })} options={[{ id: "on", label: "On" }, { id: "off", label: "Off" }]} />
         </Row>
 
