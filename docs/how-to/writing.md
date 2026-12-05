@@ -12,9 +12,9 @@ Use the toolbar, a [keyboard shortcut](../reference/keyboard-shortcuts.md#format
 
 1. Click **▦** in the toolbar to insert a 3 × 3 table with a header row.
 2. Hover over the table:
-   - **⋯** above a column: insert a column left or right, delete the column or the table
-   - **⋮** beside a row: insert a row above or below, delete the row or the table
-   - **+** at the right or bottom edge: add a column or row at the end
+    - **⋯** above a column: insert a column left or right, delete the column or the table
+    - **⋮** beside a row: insert a row above or below, delete the row or the table
+    - **+** at the right or bottom edge: add a column or row at the end
 
 ## Write code
 

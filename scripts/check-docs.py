@@ -18,7 +18,8 @@ class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
         self.ids, self.text, self.depth = set(), [], 0
-        self.counts = {"li": 0, "table": 0, "pre": 0}
+        self.counts = {"li": 0, "nested": 0, "table": 0, "pre": 0}
+        self.items = 0
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
@@ -29,10 +30,15 @@ class Page(HTMLParser):
             self.depth += 1
         elif self.depth and tag in self.counts:
             self.counts[tag] += 1
+            if tag == "li":
+                self.counts["nested"] += bool(self.items)
+                self.items += 1
 
     def handle_endtag(self, tag):
         if tag == "article":
             self.depth -= 1
+        elif self.depth and tag == "li":
+            self.items -= 1
 
     def handle_data(self, data):
         if self.depth:
@@ -41,7 +47,7 @@ class Page(HTMLParser):
 
 def source_counts(markdown):
     """Count list items, tables and fenced blocks in a Markdown source."""
-    counts = {"li": 0, "table": 0, "pre": 0}
+    counts = {"li": 0, "nested": 0, "table": 0, "pre": 0}
     fence = None
     body = re.sub(r"\A---\n.*?\n---\n", "", markdown, flags=re.S)
     for line in body.splitlines():
@@ -55,6 +61,7 @@ def source_counts(markdown):
             counts["pre"] += 1
         elif re.match(r"([-*+]|\d+\.)\s+\S", stripped):
             counts["li"] += 1
+            counts["nested"] += line[0].isspace()
         elif re.fullmatch(r"\|?(\s*:?-+:?\s*\|)+(\s*:?-+:?\s*)?", stripped):
             counts["table"] += 1
     return counts
