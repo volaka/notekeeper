@@ -333,8 +333,14 @@ export default function Editor(props: Props) {
       tidyLoaded(e);
       attachmentsIn(e).forEach((h) => seenAttachments.current.add(h));
     },
-    onUpdate: ({ editor: e }) => {
+    onUpdate: ({ editor: e, transaction }) => {
       trackAttachments(e);
+      // A click or cursor move can still change the document, when a plugin adds to it (the trailing paragraph,
+      // a shortened link). That alone must not rewrite the file; it is saved along with the next real edit.
+      if (!transaction.docChanged) {
+        if (dirty.current) bodyRef.current = e.getMarkdown(); // a save is already waiting: let it have the latest
+        return;
+      }
       bodyRef.current = e.getMarkdown();
       scheduleSave();
     },
