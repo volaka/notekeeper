@@ -64,3 +64,7 @@ npm run tauri build   # build a release bundle
 - `src/` – React UI (editor, sidebar, tabs, dialogs)
 - `src/lib/` – notes, labels, links, search, export and filesystem helpers (with tests)
 - `src-tauri/` – Tauri (Rust) shell, capabilities and configuration
+
+## License
+
+[MIT](LICENSE)

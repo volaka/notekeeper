@@ -32,3 +32,7 @@ Notekeeper is a desktop markdown note-taking app. Your notes are ordinary `.md` 
 Notekeeper is developed on macOS, and this documentation is written around it. It is built with [Tauri](https://tauri.app), which can also target Windows and Linux. Where a shortcut says **Cmd/Ctrl**, use Cmd on a Mac and Ctrl elsewhere.
 
 There is no prebuilt download yet, so you [build it from source](how-to/install.md).
+
+## License
+
+Notekeeper is open source under the [MIT license](https://github.com/volaka/notekeeper/blob/main/LICENSE).
