@@ -74,11 +74,20 @@ export function colorsOf(reg: Registry): Record<string, string> {
   return out;
 }
 
-// Throws on anything that is not a labels file, so a damaged one is never overwritten.
+// Format 1 carries no number, so that 0.2.0 and earlier keep reading the file. A later format adds
+// a top-level "formatVersion".
+export const LABELS_FORMAT = 1;
+
+// Throws on anything that is not a labels file, so a damaged or newer one is never overwritten.
 export function parseRegistry(text: string): Registry {
-  const raw: unknown = JSON.parse(text);
+  let raw: unknown = JSON.parse(text);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("not a list of labels");
-  for (const v of Object.values(raw)) {
+  if ("formatVersion" in raw) {
+    const { formatVersion, ...labels } = raw as Record<string, unknown>;
+    if (formatVersion !== LABELS_FORMAT) throw new Error("it was written by a newer Notekeeper; update this one");
+    raw = labels;
+  }
+  for (const v of Object.values(raw as object)) {
     if (!v || typeof v !== "object" || typeof (v as Label).name !== "string") throw new Error("a label has no name");
   }
   return raw as Registry;

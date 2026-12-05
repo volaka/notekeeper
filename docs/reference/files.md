@@ -58,6 +58,8 @@ Other keys are kept. When a note is saved the header is rewritten, so YAML comme
 
 An ID is `lbl_` followed by eight hexadecimal digits. Colors: `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`.
 
+A file without a `formatVersion` key is format 1.
+
 ## Version history
 
 `.history/<path of the note>/<YYYY-MM-DDTHH-mm-ss>.md`, in local time. Each file is a complete earlier copy.
@@ -69,3 +71,16 @@ An ID is `lbl_` followed by eight hexadecimal digits. Colors: `red`, `orange`, `
 ## Outside the notes folder
 
 `~/.config/notekeeper/config.json` holds [settings](settings.md#the-settings-file).
+
+## Format versions and compatibility
+
+| File | Current format | How it is marked |
+|:--|:--|:--|
+| `config.json` | 1 | `"formatVersion": 1`; files written by 0.2.0 and earlier have no number |
+| `labels.json` | 1 | No number, so that earlier versions keep reading it |
+
+- A newer Notekeeper reads files written by an older one.
+- The number goes up only when an older version could no longer read the file correctly.
+- From 0.3.0, Notekeeper does not change a file marked with a newer format than it knows. Version 0.2.0 and earlier do not check `config.json`.
+
+Notes themselves are plain markdown and carry no version.

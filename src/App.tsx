@@ -42,6 +42,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [notesPath, setNotesPath] = useState<string | null>(null);
   const [message, setMessage] = useState<string>();
+  const [blocked, setBlocked] = useState(false); // the settings file must not be replaced
   const [rawTree, setTree] = useState<TreeNode[]>([]); // labels as written in the files (IDs)
   const [registry, setRegistry] = useState<Registry>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -136,12 +137,19 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        const cfg = await loadConfig();
-        if (cfg) {
+        const loaded = await loadConfig();
+        if (loaded.kind === "damaged") {
+          setMessage(`Your settings file could not be used, so Notekeeper is starting fresh. A copy was kept at ${loaded.backup}. Choose your notes folder again.`);
+        } else if (loaded.kind === "newer") {
+          setBlocked(true);
+          setMessage("Your settings were saved by a newer Notekeeper. Update this one to continue; the settings file has not been changed.");
+        } else if (loaded.kind === "ok") {
+          const cfg = loaded.config;
+          // applied even if the folder is gone: choosing another one saves these, not the defaults
+          setSettings(settingsFrom(cfg as unknown as Record<string, unknown>));
+          setLegacyColors(cfg.labelColors ?? {});
           if (await exists(cfg.notesPath)) {
             cfgRef.current = cfg;
-            setSettings(settingsFrom(cfg as unknown as Record<string, unknown>));
-            setLegacyColors(cfg.labelColors ?? {});
             setNotesPath(cfg.notesPath);
             await refresh(cfg.notesPath);
             if (cfg.trashDays) await autoEmptyTrash(cfg.notesPath, cfg.trashDays).catch(() => {});
@@ -165,6 +173,8 @@ export default function App() {
           }
         }
       } catch (e) {
+        // before the settings are loaded, choosing a folder would write new ones over them
+        if (!cfgRef.current) setBlocked(true);
         setMessage(`Could not load settings: ${e}`);
       }
       setReady(true);
@@ -736,7 +746,7 @@ export default function App() {
   ]);
 
   if (!ready) return null;
-  if (!notesPath) return <Welcome message={message} onChoose={chooseFolder} />;
+  if (!notesPath) return <Welcome message={message} onChoose={blocked ? undefined : chooseFolder} />;
 
   return (
     <div className="app">

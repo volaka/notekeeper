@@ -83,26 +83,59 @@ function labelColorsFrom(raw: unknown): Record<string, string> {
   return out;
 }
 
-export async function loadConfig(): Promise<Config | null> {
-  const { file } = await configPaths();
-  if (!(await exists(file))) return null;
+// Bumped only when a later version could no longer be read correctly by this one. Files written up to
+// 0.2.0 have no number and are format 1.
+export const CONFIG_FORMAT = 1;
+
+export type LoadedConfig =
+  | { kind: "none" } // first start
+  | { kind: "ok"; config: Config }
+  | { kind: "damaged"; backup: string } // unusable; a copy was kept before anything can replace it
+  | { kind: "newer" }; // written by a later Notekeeper: must not be replaced
+
+function parseObject(text: string): Record<string, unknown> | null {
   try {
-    const cfg = JSON.parse(await readTextFile(file));
-    if (typeof cfg.notesPath !== "string") return null;
-    return {
-      notesPath: cfg.notesPath,
-      lastNote: typeof cfg.lastNote === "string" ? cfg.lastNote : undefined,
-      labelColors: labelColorsFrom(cfg.labelColors),
-      openTabs: Array.isArray(cfg.openTabs) ? cfg.openTabs.filter((p: unknown): p is string => typeof p === "string") : [],
-      ...settingsFrom(cfg),
-    };
+    const v: unknown = JSON.parse(text);
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch {
     return null;
   }
 }
 
+async function keepCopy(dir: string, text: string): Promise<string> {
+  for (let n = 1; ; n++) {
+    const copy = await join(dir, `config.damaged${n > 1 ? `-${n}` : ""}.json`);
+    if (!(await exists(copy))) {
+      await writeTextAtomic(copy, text);
+      return copy;
+    }
+    if ((await readTextFile(copy)) === text) return copy; // the same damage, seen again
+  }
+}
+
+// Throws when the file exists but can't be read, or is damaged and can't be copied: starting fresh
+// then would risk replacing settings that are still there.
+export async function loadConfig(): Promise<LoadedConfig> {
+  const { dir, file } = await configPaths();
+  if (!(await exists(file))) return { kind: "none" };
+  const text = await readTextFile(file);
+  const cfg = parseObject(text);
+  if (cfg && typeof cfg.formatVersion === "number" && cfg.formatVersion > CONFIG_FORMAT) return { kind: "newer" };
+  if (!cfg || typeof cfg.notesPath !== "string") return { kind: "damaged", backup: await keepCopy(dir, text) };
+  return {
+    kind: "ok",
+    config: {
+      notesPath: cfg.notesPath,
+      lastNote: typeof cfg.lastNote === "string" ? cfg.lastNote : undefined,
+      labelColors: labelColorsFrom(cfg.labelColors),
+      openTabs: Array.isArray(cfg.openTabs) ? cfg.openTabs.filter((p: unknown): p is string => typeof p === "string") : [],
+      ...settingsFrom(cfg),
+    },
+  };
+}
+
 export async function saveConfig(cfg: Config): Promise<void> {
   const { dir, file } = await configPaths();
   await mkdir(dir, { recursive: true });
-  await writeTextAtomic(file, JSON.stringify(cfg, null, 2) + "\n");
+  await writeTextAtomic(file, JSON.stringify({ formatVersion: CONFIG_FORMAT, ...cfg }, null, 2) + "\n");
 }

@@ -50,9 +50,13 @@ With a note open it finds inside that note. Use **Cmd/Ctrl+K** to search all not
 
 Turn on **Web link titles**. Only links added afterwards are looked up. Local and private network addresses are never contacted, and some sites refuse the request.
 
-## Settings were reset
+## "Your settings file could not be used"
 
-If `config.json` cannot be parsed, Notekeeper starts as if new. Choose your notes folder again; your notes are unaffected.
+`config.json` is damaged or no longer names a notes folder. Notekeeper copies it to `config.damaged.json` in the same folder (numbered if there is already one) and starts fresh. Choose your notes folder again; your notes are unaffected. To get your old settings back, quit Notekeeper, repair the copy and rename it to `config.json`.
+
+## "Saved by a newer Notekeeper"
+
+Your settings or labels were written by a later version, for example on a computer that shares the folder. Notekeeper leaves the file unchanged. Update it with `brew update && brew upgrade notekeeper`.
 
 ## Report a bug
 

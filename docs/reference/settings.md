@@ -28,7 +28,7 @@ nav_order: 4
 
 ## The settings file
 
-Settings are stored in `~/.config/notekeeper/config.json`, which also remembers open tabs and the last note. The ranges in parentheses apply if you edit it by hand; quit Notekeeper first, because it rewrites the file.
+Settings are stored in `~/.config/notekeeper/config.json`, which also remembers open tabs and the last note. The ranges in parentheses apply if you edit it by hand; quit Notekeeper first, because it rewrites the file. It also holds a `formatVersion`; leave that as it is (see [compatibility](files.md#format-versions-and-compatibility)).
 
 ```json
 {
