@@ -1,0 +1,65 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds a universal macOS app and attaches it to a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1" # same versions as mise.toml
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Check that the tag matches the app version
+        run: |
+          version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version in tauri.conf.json" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Build the app
+        run: npm run tauri build -- --target universal-apple-darwin --bundles app
+
+      # No Apple Developer certificate: the app is signed ad hoc and not notarized.
+      - name: Sign and package
+        run: |
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/Notekeeper.app
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/notekeeper" -verify_arch arm64 x86_64
+          # Homebrew steps into a lone top-level folder, so the app sits one level down
+          dir="Notekeeper-$VERSION"
+          mkdir "$dir"
+          cp -R "$app" LICENSE "$dir/"
+          zip="Notekeeper-$VERSION-macos-universal.zip"
+          # without these flags macOS metadata lands in the zip as extra files, which breaks the signature once unzipped
+          ditto -c -k --norsrc --noextattr --keepParent "$dir" "$zip"
+          shasum -a 256 "$zip" > "$zip.sha256"
+          echo "ZIP=$zip" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
+            --title "$GITHUB_REF_NAME" --generate-notes \
+            --notes "Install with \`brew install volaka/tap/notekeeper\`. The app is not notarized, so a copy downloaded in a browser is blocked by macOS until you allow it."
