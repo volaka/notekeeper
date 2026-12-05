@@ -867,16 +867,6 @@ export default function Editor(props: Props) {
         <FindBar editor={editor} initial={find.initial} focusTick={find.tick} readOnly={props.locked} onClose={() => setFindOpen(null)} />
       )}
       <div className={"editor-body" + (fullWidth ? " full-width" : "")} style={source ? { display: "none" } : undefined}>
-        <button
-          className="width-toggle"
-          title={fullWidth ? "Back to the set text width" : "Full width"}
-          aria-label={fullWidth ? "Back to the set text width" : "Full width"}
-          aria-pressed={fullWidth}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={toggleFullWidth}
-        >
-          <WidthIcon full={fullWidth} />
-        </button>
         <div className="editor-content" ref={scroller}>
           <EditorContent editor={editor} />
           <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />
@@ -970,7 +960,21 @@ export default function Editor(props: Props) {
         </div>
       )}
       <div className={"status " + status}>
-        {shownWords} {shownWords === 1 ? "word" : "words"} · {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Save failed"}
+        {!source && (
+          <button
+            className="width-toggle"
+            title={fullWidth ? "Back to the set text width" : "Full width"}
+            aria-label={fullWidth ? "Back to the set text width" : "Full width"}
+            aria-pressed={fullWidth}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleFullWidth}
+          >
+            <WidthIcon full={fullWidth} />
+          </button>
+        )}
+        <span>
+          {shownWords} {shownWords === 1 ? "word" : "words"} · {status === "saved" ? "Saved" : status === "saving" ? "Saving…" : "Save failed"}
+        </span>
       </div>
     </div>
   );

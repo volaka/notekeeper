@@ -497,11 +497,11 @@ body { background: var(--bg); color: var(--text); }
 :root { --column-line: rgba(255, 255, 255, 0.07); }
 :root[data-theme="light"] { --column-line: rgba(0, 0, 0, 0.08); }
 .editor-body.full-width .tiptap { max-width: none; border-left-color: transparent; border-right-color: transparent; }
+.status { display: flex; align-items: center; gap: 8px; }
 .width-toggle {
-  position: absolute; right: 18px; bottom: 14px; z-index: 6; width: 30px; height: 30px; display: grid; place-items: center;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); cursor: pointer; opacity: 0.75;
+  width: 24px; height: 24px; display: grid; place-items: center; padding: 0;
+  border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer;
 }
-.width-toggle:hover { opacity: 1; color: var(--text); background: var(--panel-2); }
+.width-toggle:hover { color: var(--text); background: var(--panel-2); border-color: var(--border); }
 .width-toggle[aria-pressed="true"] { color: var(--indigo); }
-.editor-body:has(.outline) .width-toggle { right: 238px; }
 @media print { .width-toggle { display: none; } .tiptap { border: none; } }
