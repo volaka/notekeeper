@@ -20,7 +20,7 @@ Before overwriting, Notekeeper checks whether the file changed since it last rea
 
 ## What the formatted editor rewrites
 
-The formatted editor reads markdown into a document and writes markdown back when you edit. Opening a note does not change the file. After an edit, the output may differ in style from what you had, such as list markers or spacing.
+The formatted editor reads markdown into a document and writes markdown back when you edit. Opening, reading or clicking around in a note does not change the file; only your edits do. After an edit, the output may differ in style from what you had, such as list markers or spacing.
 
 Some constructs cannot survive that round trip: HTML, footnotes and reference-style links. Notes that contain them open in raw view, where the text is saved exactly as you edit it. If you rely on a particular markdown style, use raw view.
 
