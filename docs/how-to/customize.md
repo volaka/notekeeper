@@ -1,7 +1,5 @@
 ---
 title: Change how it looks and behaves
-parent: How-to guides
-nav_order: 2
 ---
 
 # Change how it looks and behaves

@@ -1,7 +1,5 @@
 ---
 title: Install Notekeeper
-parent: How-to guides
-nav_order: 1
 ---
 
 # Install Notekeeper
@@ -23,8 +21,8 @@ To also have it in Applications, remove any copy you put there by hand, then lin
 ln -s "$(brew --prefix notekeeper)/Notekeeper.app" /Applications/Notekeeper.app
 ```
 
-{: .note }
-The app is not notarized by Apple. Installed with Homebrew it opens normally, but a copy downloaded from the releases page in a browser is blocked by macOS until you allow it in **System Settings → Privacy & Security**.
+!!! note
+    The app is not notarized by Apple. Installed with Homebrew it opens normally, but a copy downloaded from the releases page in a browser is blocked by macOS until you allow it in **System Settings → Privacy & Security**.
 
 Update with:
 
@@ -69,8 +67,8 @@ npm run tauri dev
 
 Click **Choose notes folder** and select an empty folder or one that already holds markdown files. Subfolders are shown as folders and every `.md` file as a note.
 
-{: .note }
-If your existing notes have labels written in their headers, Notekeeper offers to convert them. See [Use labels](labels.md#opening-a-folder-that-already-has-labels).
+!!! note
+    If your existing notes have labels written in their headers, Notekeeper offers to convert them. See [Use labels](labels.md#opening-a-folder-that-already-has-labels).
 
 ## Update a source build
 

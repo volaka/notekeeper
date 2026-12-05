@@ -1,7 +1,5 @@
 ---
 title: Search syntax
-parent: Reference
-nav_order: 5
 ---
 
 # Search syntax

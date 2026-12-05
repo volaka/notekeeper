@@ -1,7 +1,5 @@
 ---
 title: Use labels
-parent: How-to guides
-nav_order: 5
 ---
 
 # Use labels

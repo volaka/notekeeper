@@ -1,7 +1,5 @@
 ---
 title: Plain files
-parent: Explanation
-nav_order: 1
 ---
 
 # Plain files, and how they stay safe

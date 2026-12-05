@@ -1,7 +1,5 @@
 ---
 title: Files and folders
-parent: Reference
-nav_order: 7
 ---
 
 # Files and folders

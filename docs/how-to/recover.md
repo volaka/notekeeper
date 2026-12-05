@@ -1,7 +1,5 @@
 ---
 title: Recover versions and deleted notes
-parent: How-to guides
-nav_order: 11
 ---
 
 # Recover earlier versions and deleted notes
@@ -31,5 +29,5 @@ In **Trash**, click **Delete** for one item or **Empty trash** for all. This rem
 
 In **Settings**, set **Empty trash automatically** to 7, 30 or 90 days. The default is **Never**.
 
-{: .warning }
-Version history is not a backup: it lives inside your notes folder and is left out of zip exports. See [Export, print and back up](export-and-backup.md).
+!!! warning
+    Version history is not a backup: it lives inside your notes folder and is left out of zip exports. See [Export, print and back up](export-and-backup.md).

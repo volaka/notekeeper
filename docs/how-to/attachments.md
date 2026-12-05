@@ -1,7 +1,5 @@
 ---
 title: Add images and attachments
-parent: How-to guides
-nav_order: 7
 ---
 
 # Add images and attachments
@@ -16,8 +14,8 @@ Images appear in the note. Other files appear as links. Files are copied into a 
 
 Pasted screenshots get a dated name. If a name is already taken, a number is added.
 
-{: .note }
-If the clipboard holds text as well as a picture, as when you copy spreadsheet cells, the text is pasted.
+!!! note
+    If the clipboard holds text as well as a picture, as when you copy spreadsheet cells, the text is pasted.
 
 ## Open an attachment
 

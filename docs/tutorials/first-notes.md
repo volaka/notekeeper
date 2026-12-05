@@ -1,7 +1,5 @@
 ---
 title: Your first notes
-parent: Tutorials
-nav_order: 1
 ---
 
 # Your first notes

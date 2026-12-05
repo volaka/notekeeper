@@ -1,7 +1,5 @@
 ---
 title: Daily notes and templates
-parent: How-to guides
-nav_order: 8
 ---
 
 # Daily notes and templates
@@ -21,14 +19,12 @@ Add a note to the `Templates` folder at the top level of your notes folder (crea
 
 Use these placeholders:
 
-{% raw %}
 | Placeholder | Becomes |
 |:--|:--|
 | `{{title}}` | The new note's name |
 | `{{date}}` | Date as `YYYY-MM-DD` (for a daily note, that note's day) |
 | `{{time}}` | Current time as `HH:mm` |
 | `{{datetime}}` | Date and time |
-{% endraw %}
 
 Other text in double braces stays as written.
 
@@ -47,5 +43,5 @@ In **Settings**, enter the template's name under **Daily note template**. Leave 
 
 Change **Daily notes folder** and **Templates folder** in **Settings**. Nested paths such as `Journal/2030` work. Folder names starting with a dot are not accepted; the default is used instead. Existing files are not moved.
 
-{: .tip }
-Checkboxes inside templates also appear in the [Tasks view](tasks.md).
+!!! tip
+    Checkboxes inside templates also appear in the [Tasks view](tasks.md).

@@ -1,7 +1,5 @@
 ---
 title: Organize with folders, pins and tabs
-parent: How-to guides
-nav_order: 4
 ---
 
 # Organize with folders, pins and tabs

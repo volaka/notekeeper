@@ -1,7 +1,5 @@
 ---
 title: Write and format notes
-parent: How-to guides
-nav_order: 3
 ---
 
 # Write and format notes

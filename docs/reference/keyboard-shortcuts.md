@@ -1,7 +1,5 @@
 ---
 title: Keyboard shortcuts
-parent: Reference
-nav_order: 1
 ---
 
 # Keyboard shortcuts

@@ -1,7 +1,5 @@
 ---
 title: The interface
-parent: Reference
-nav_order: 2
 ---
 
 # The interface

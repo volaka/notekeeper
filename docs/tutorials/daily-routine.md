@@ -1,7 +1,5 @@
 ---
 title: A daily planning routine
-parent: Tutorials
-nav_order: 2
 ---
 
 # A daily planning routine
@@ -14,7 +12,6 @@ In this lesson you set up a template for daily notes, plan a day, and review eve
 2. Right-click it, choose **New note here** and name the note `Day`.
 3. Type this into it:
 
-{% raw %}
 ```text
 # Plan for {{date}}
 
@@ -22,7 +19,6 @@ In this lesson you set up a template for daily notes, plan a day, and review eve
 
 ## Notes
 ```
-{% endraw %}
 
 Type each heading with `# ` or `## ` so it becomes a real heading.
 
