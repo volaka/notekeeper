@@ -306,6 +306,15 @@ body { background: var(--bg); color: var(--text); }
 :root[data-palette="rose"] { --indigo: #d1607f; --indigo-rgb: 209, 96, 127; --olive: #8d9aa8; --olive-rgb: 141, 154, 168; }
 :root[data-theme="light"][data-palette="teal"] { --indigo: #23807c; --indigo-rgb: 35, 128, 124; --olive: #8a6d2f; --olive-rgb: 138, 109, 47; }
 :root[data-theme="light"][data-palette="rose"] { --indigo: #b8445f; --indigo-rgb: 184, 68, 95; --olive: #5d6b7a; --olive-rgb: 93, 107, 122; }
+/* Paper & forest also tints the surfaces, so both themes set all of them */
+:root[data-palette="forest"] {
+  --bg: #161a16; --panel: #1e231d; --panel-2: #282e26; --border: #363d33; --text: #e9e6da; --muted: #959b8c;
+  --indigo: #4c9a74; --indigo-rgb: 76, 154, 116; --olive: #c8a96e; --olive-rgb: 200, 169, 110;
+}
+:root[data-theme="light"][data-palette="forest"] {
+  --bg: #fbf9f4; --panel: #f2eee3; --panel-2: #e9e3d3; --border: #ddd6c3; --text: #23271f; --muted: #646859;
+  --indigo: #2f6b4f; --indigo-rgb: 47, 107, 79; --olive: #85582a; --olive-rgb: 133, 88, 42;
+}
 
 /* ---- settings window ---- */
 .modal.settings { width: 560px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); overflow-y: auto; }

@@ -16,6 +16,7 @@ const PALETTES: { id: Palette; label: string; color: string }[] = [
   { id: "indigo", label: "Indigo & olive", color: "#7b82f0" },
   { id: "teal", label: "Teal & sand", color: "#3fa7a3" },
   { id: "rose", label: "Rose & slate", color: "#d1607f" },
+  { id: "forest", label: "Paper & forest", color: "#2f6b4f" },
 ];
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {

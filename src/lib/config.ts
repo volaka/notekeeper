@@ -4,7 +4,8 @@ import { writeTextAtomic } from "./atomic";
 
 export type SortMode = "name" | "modified";
 export type Theme = "dark" | "light";
-export type Palette = "indigo" | "teal" | "rose";
+export const PALETTE_IDS = ["indigo", "teal", "rose", "forest"] as const;
+export type Palette = (typeof PALETTE_IDS)[number];
 export type EditorWidth = "narrow" | "normal" | "wide";
 
 // Everything the settings window changes. All of it lives in config.json next to the notes folder path.
@@ -60,7 +61,7 @@ export function settingsFrom(raw: Record<string, unknown>): Settings {
   const d = DEFAULT_SETTINGS;
   return {
     theme: oneOf(raw.theme, ["dark", "light"], d.theme),
-    palette: oneOf(raw.palette, ["indigo", "teal", "rose"], d.palette),
+    palette: oneOf(raw.palette, PALETTE_IDS, d.palette),
     fontSize: num(raw.fontSize, 12, 24, d.fontSize),
     width: oneOf(raw.width, ["narrow", "normal", "wide"], d.width),
     autosaveMs: num(raw.autosaveMs, 200, 10000, d.autosaveMs),

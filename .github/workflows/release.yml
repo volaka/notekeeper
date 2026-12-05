@@ -1,6 +1,7 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds a universal macOS app and attaches it to a GitHub release.
+# Pushing a tag such as v0.1.0 builds a universal macOS app, attaches it to a GitHub release
+# and then publishes the documentation site.
 on:
   push:
     tags: ["v*"]
@@ -63,3 +64,12 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
             --title "$GITHUB_REF_NAME" --generate-notes \
             --notes "Install with \`brew install volaka/tap/notekeeper\`. The app is not notarized, so a copy downloaded in a browser is blocked by macOS until you allow it."
+
+  # only after the app is out, so the site never gets ahead of the download
+  docs:
+    needs: macos
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml

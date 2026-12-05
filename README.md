@@ -23,7 +23,7 @@ notekeeper
 - Attachments and an attachment viewer
 - Tabs (Ctrl+Tab to cycle) and a quick switcher (Cmd/Ctrl+O or P)
 - Sidebar search (Cmd/Ctrl+K or F) and sorting by name or modified date
-- Settings: dark/light theme, indigo/teal/rose palette, text size, editor width, autosave delay, spellcheck, default sort
+- Settings: dark/light theme, indigo/teal/rose/forest palette, text size, editor width, autosave delay, spellcheck, default sort
 - Export a note as self-contained HTML, print/save as PDF, or back up the whole notes folder as a zip (trash excluded)
 - Notes changed outside the app (another editor, sync) are picked up: the sidebar refreshes, an unchanged note reloads, and an edited one shows a "changed on disk" banner instead of being overwritten
 - Daily notes (`Daily/YYYY-MM-DD.md`, with a date picker for other days) and templates from a `Templates/` folder with `{{title}}`, `{{date}}`, `{{time}}` and `{{datetime}}` placeholders; both folders are configurable
@@ -71,8 +71,10 @@ npm run tauri build   # build a release bundle
 ## Releasing
 
 1. Set the new version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, refresh the lock files, and commit.
-2. Push a matching tag (`git tag -a v0.2.0 -m "Notekeeper 0.2.0" && git push origin v0.2.0`). The Release workflow builds and publishes the app.
+2. Push a matching tag (`git tag -a v0.2.0 -m "Notekeeper 0.2.0" && git push origin v0.2.0`). The Release workflow builds and publishes the app, then the documentation site.
 3. When it has finished, run `scripts/update-tap.sh 0.2.0`, then commit and push `homebrew-tap`.
+
+The documentation site is published from tags, so edits to `docs/` on `main` appear with the next release. To publish them sooner, run the **Docs** workflow by hand (`gh workflow run docs.yml`); that publishes everything on `main`, including docs for unreleased features.
 
 ## Project layout
 

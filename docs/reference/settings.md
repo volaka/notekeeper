@@ -9,7 +9,7 @@ nav_order: 4
 | Setting | Choices | Default | Key in `config.json` |
 |:--|:--|:--|:--|
 | Theme | Dark, Light | Dark | `theme`: `dark`, `light` |
-| Color palette | Indigo & olive, Teal & sand, Rose & slate | Indigo & olive | `palette`: `indigo`, `teal`, `rose` |
+| Color palette | Indigo & olive, Teal & sand, Rose & slate, Paper & forest | Indigo & olive | `palette`: `indigo`, `teal`, `rose`, `forest` |
 | Text size | 14, 16, 18, 20 px | 16 | `fontSize` (12–24) |
 | Editor width | Narrow (620 px), Normal (760 px), Wide (980 px) | Normal | `width`: `narrow`, `normal`, `wide` |
 | Autosave | 0.3, 0.8, 2, 5 s | 0.8 s | `autosaveMs` (200–10000) |

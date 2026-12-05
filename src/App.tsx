@@ -21,7 +21,7 @@ import HistoryDialog from "./HistoryDialog";
 import { historySettings, moveHistory, snapshotText } from "./lib/historyStore";
 import { writeTextAtomic } from "./lib/atomic";
 import Welcome from "./Welcome";
-import { configPaths, DEFAULT_SETTINGS, loadConfig, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
+import { configPaths, DEFAULT_SETTINGS, loadConfig, PALETTE_IDS, saveConfig, settingsFrom, type Config, type Settings, type SortMode } from "./lib/config";
 import { exportNotesZip } from "./lib/backup";
 import { linkTitleSettings } from "./lib/ShortLinks";
 import SettingsDialog from "./Settings";
@@ -36,7 +36,6 @@ import { resolveNoteHref } from "./lib/links";
 import { fixLinksAfterMove } from "./lib/linkfix";
 import { createNote, listTree, readNote, writeNote, type Note, type TreeNode } from "./lib/notes";
 
-const PALETTES = ["indigo", "teal", "rose"] as const;
 const parentOf =(path: string) => path.replace(/[\\/][^\\/]*$/, "");
 
 export default function App() {
@@ -716,7 +715,7 @@ export default function App() {
       id: "palette.cycle",
       title: "Cycle color palette",
       when: () => !!notesPath,
-      run: () => updateSettings({ palette: PALETTES[(PALETTES.indexOf(settings.palette) + 1) % PALETTES.length] }),
+      run: () => updateSettings({ palette: PALETTE_IDS[(PALETTE_IDS.indexOf(settings.palette) + 1) % PALETTE_IDS.length] }),
     },
     { id: "daily.today", title: "Open today's daily note", shortcut: "Mod+D", when: () => !!notesPath, run: () => openDailyNote() },
     {
