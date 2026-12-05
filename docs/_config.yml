@@ -1,0 +1,37 @@
+title: Notekeeper
+description: User documentation for Notekeeper, a desktop markdown note-taking app that keeps your notes as plain files.
+url: https://volaka.github.io
+baseurl: /notekeeper
+
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+plugins:
+  - jekyll-remote-theme
+  - jekyll-seo-tag
+  - jekyll-relative-links
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+color_scheme: notekeeper
+search_enabled: true
+heading_anchors: true
+back_to_top: true
+back_to_top_text: "Back to top"
+
+aux_links:
+  "Notekeeper on GitHub":
+    - "https://github.com/volaka/notekeeper"
+
+callouts:
+  note:
+    title: Note
+    color: blue
+  tip:
+    title: Tip
+    color: green
+  warning:
+    title: Warning
+    color: yellow

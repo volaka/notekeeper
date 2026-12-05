@@ -2,6 +2,8 @@
 
 A desktop markdown note-taking app built with [Tauri 2](https://tauri.app), React and [TipTap](https://tiptap.dev). Notes are plain `.md` files (with optional YAML frontmatter for labels and icons) in a folder you choose, so they stay yours.
 
+**User documentation:** <https://volaka.github.io/notekeeper/> (source in [`docs/`](docs/index.md))
+
 ## Features
 
 - WYSIWYG markdown editor with tables, task lists and images, plus a raw markdown toggle (Cmd/Ctrl+/)
