@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ask } from "@tauri-apps/plugin-dialog";
 import Toolbar from "./Toolbar";
+import { WidthIcon } from "./Icons";
 import Outline from "./Outline";
 import TableControls from "./TableControls";
 import CodeBlockControls from "./CodeBlockControls";
@@ -123,6 +124,13 @@ export default function Editor(props: Props) {
   const seenAttachments = useRef(new Set<string>()); // links this note has had since it was opened
   const [removed, setRemoved] = useState<string[]>([]); // ...that are gone now: ask about their files
   const scroller = useRef<HTMLDivElement>(null);
+  // full width: the text uses the whole editor instead of the width set in Settings (remembered across notes)
+  const [fullWidth, setFullWidth] = useState(() => localStorage.getItem("notekeeper.fullWidth") === "1");
+  const toggleFullWidth = () =>
+    setFullWidth((f) => {
+      localStorage.setItem("notekeeper.fullWidth", f ? "0" : "1");
+      return !f;
+    });
 
   function raiseConflict(isGone: boolean) {
     conflictRef.current = true;
@@ -858,7 +866,17 @@ export default function Editor(props: Props) {
       {find && !source && (
         <FindBar editor={editor} initial={find.initial} focusTick={find.tick} readOnly={props.locked} onClose={() => setFindOpen(null)} />
       )}
-      <div className="editor-body" style={source ? { display: "none" } : undefined}>
+      <div className={"editor-body" + (fullWidth ? " full-width" : "")} style={source ? { display: "none" } : undefined}>
+        <button
+          className="width-toggle"
+          title={fullWidth ? "Back to the set text width" : "Full width"}
+          aria-label={fullWidth ? "Back to the set text width" : "Full width"}
+          aria-pressed={fullWidth}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={toggleFullWidth}
+        >
+          <WidthIcon full={fullWidth} />
+        </button>
         <div className="editor-content" ref={scroller}>
           <EditorContent editor={editor} />
           <TableControls editor={editor} scroller={scroller} onError={(m) => cb.current.onError(m)} />

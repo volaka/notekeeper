@@ -490,3 +490,18 @@ body { background: var(--bg); color: var(--text); }
 .find-current { background: rgba(255, 150, 40, 0.75); outline: 1px solid rgba(255, 150, 40, 0.95); }
 @media print { .find-bar { display: none; } .find-match, .search-hit { background: none; outline: none; } }
 .editor:has(.outline) .find-bar { right: 240px; }
+
+/* text width: light side borders mark the column when it has a maximum width; the button switches to full width */
+.editor-content > div:has(> .tiptap) { min-height: 100%; display: grid; } /* the column (and its side lines) reaches the bottom */
+.tiptap { width: 100%; border-left: 1px solid var(--column-line); border-right: 1px solid var(--column-line); }
+:root { --column-line: rgba(255, 255, 255, 0.07); }
+:root[data-theme="light"] { --column-line: rgba(0, 0, 0, 0.08); }
+.editor-body.full-width .tiptap { max-width: none; border-left-color: transparent; border-right-color: transparent; }
+.width-toggle {
+  position: absolute; right: 18px; bottom: 14px; z-index: 6; width: 30px; height: 30px; display: grid; place-items: center;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); cursor: pointer; opacity: 0.75;
+}
+.width-toggle:hover { opacity: 1; color: var(--text); background: var(--panel-2); }
+.width-toggle[aria-pressed="true"] { color: var(--indigo); }
+.editor-body:has(.outline) .width-toggle { right: 238px; }
+@media print { .width-toggle { display: none; } .tiptap { border: none; } }
