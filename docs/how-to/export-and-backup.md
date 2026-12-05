@@ -1,7 +1,5 @@
 ---
 title: Export, print and back up
-parent: How-to guides
-nav_order: 12
 ---
 
 # Export, print and back up

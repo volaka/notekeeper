@@ -1,6 +1,5 @@
 ---
 title: Explanation
-nav_order: 5
 ---
 
 # Explanation

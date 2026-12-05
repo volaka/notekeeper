@@ -1,7 +1,5 @@
 ---
 title: Privacy and security
-parent: Explanation
-nav_order: 3
 ---
 
 # Privacy and security

@@ -1,7 +1,5 @@
 ---
 title: Markdown support
-parent: Reference
-nav_order: 6
 ---
 
 # Markdown support

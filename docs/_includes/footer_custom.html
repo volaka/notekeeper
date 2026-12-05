@@ -1,9 +1,0 @@
-{%- if site.data.release.version -%}
-<p class="text-small text-grey-dk-000 mb-0">
-  {%- if site.data.release.released %}
-  These pages describe <a href="https://github.com/volaka/notekeeper/releases/tag/v{{ site.data.release.version }}">Notekeeper {{ site.data.release.version }}</a>.
-  {%- else %}
-  Published between releases: these pages may describe changes made after Notekeeper {{ site.data.release.version }}.
-  {%- endif %}
-</p>
-{%- endif -%}

@@ -1,48 +1,54 @@
 name: Docs
 
-# Publishes /docs to GitHub Pages. The Release workflow calls this after a tagged
-# release, so the site describes what people can install. It can also be run by hand.
+# Builds /docs with Zensical and publishes it to GitHub Pages. The Release workflow calls
+# this after a tagged release, so the site describes what people can install. It can also
+# be run by hand. Pull requests are built and checked, never published.
 on:
   workflow_call:
   workflow_dispatch:
+  pull_request:
+    paths: ["docs/**", "mkdocs.yml", "requirements-docs.txt", "scripts/*docs*", ".github/workflows/docs.yml"]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # tags are needed to tell whether this is a released commit
-
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-docs.txt
+      - run: bash scripts/test-docs-release-note.sh
       - name: Record the version the docs describe
         run: |
           version=$(jq -r .version src-tauri/tauri.conf.json)
-          released=false
-          if git tag --points-at HEAD | grep -qx "v$version"; then released=true; fi
-          mkdir -p docs/_data
-          printf 'version: "%s"\nreleased: %s\n' "$version" "$released" > docs/_data/release.yml
-          cat docs/_data/release.yml
-
-      - uses: actions/configure-pages@v6
-
-      - uses: actions/jekyll-build-pages@v1
+          note=$(bash scripts/docs-release-note.sh Notekeeper "$GITHUB_REPOSITORY" "$version")
+          echo "DOCS_RELEASE_NOTE=$note" >> "$GITHUB_ENV"
+      - run: zensical build --clean --strict
+      - run: python3 scripts/check-docs.py site
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
         with:
-          source: ./docs
-          destination: ./_site
+          path: site
 
-      - uses: actions/upload-pages-artifact@v5
-
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5

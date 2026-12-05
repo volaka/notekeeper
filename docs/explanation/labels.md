@@ -1,7 +1,5 @@
 ---
 title: Why labels use IDs
-parent: Explanation
-nav_order: 2
 ---
 
 # Why labels use IDs

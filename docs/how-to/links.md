@@ -1,7 +1,5 @@
 ---
 title: Link notes together
-parent: How-to guides
-nav_order: 6
 ---
 
 # Link notes together

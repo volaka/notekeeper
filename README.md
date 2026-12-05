@@ -89,6 +89,14 @@ They drive the web app in WebKit, the engine the macOS app uses, with the Tauri 
 
 The documentation site is published from tags, so edits to `docs/` on `main` appear with the next release. To publish them sooner, run the **Docs** workflow by hand (`gh workflow run docs.yml`); that publishes everything on `main`, including docs for unreleased features.
 
+The site is built with [Zensical](https://zensical.org). To preview and check it locally:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r requirements-docs.txt
+.venv/bin/zensical serve
+.venv/bin/zensical build --clean --strict && python3 scripts/check-docs.py site
+```
+
 ## Project layout
 
 - `src/` – React UI (editor, sidebar, tabs, dialogs)

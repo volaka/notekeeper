@@ -1,0 +1,94 @@
+site_name: Notekeeper
+site_description: User documentation for Notekeeper, a desktop markdown note-taking app that keeps your notes as plain files.
+site_url: https://volaka.github.io/notekeeper/
+repo_url: https://github.com/volaka/notekeeper
+repo_name: volaka/notekeeper
+edit_uri: edit/main/docs/
+use_directory_urls: false
+copyright: !ENV [DOCS_RELEASE_NOTE, ""]
+
+exclude_docs: |
+  superpowers/
+
+theme:
+  name: material
+  variant: modern
+  logo: assets/images/logo.png
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.footer
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: lucide/moon
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: lucide/sun
+        name: Switch to light mode
+
+extra_css:
+  - stylesheets/family.css
+  - stylesheets/accent.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.keys
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Tutorials:
+      - tutorials/index.md
+      - Your first notes: tutorials/first-notes.md
+      - A daily planning routine: tutorials/daily-routine.md
+  - How-to guides:
+      - how-to/index.md
+      - Install Notekeeper: how-to/install.md
+      - Change how it looks and behaves: how-to/customize.md
+      - Write and format notes: how-to/writing.md
+      - Organize with folders, pins and tabs: how-to/organize.md
+      - Use labels: how-to/labels.md
+      - Link notes together: how-to/links.md
+      - Add images and attachments: how-to/attachments.md
+      - Daily notes and templates: how-to/daily-notes-and-templates.md
+      - Track tasks: how-to/tasks.md
+      - Search and navigate: how-to/search.md
+      - Recover versions and deleted notes: how-to/recover.md
+      - Export, print and back up: how-to/export-and-backup.md
+      - Sync or edit in other apps: how-to/sync.md
+      - Fix common problems: how-to/troubleshooting.md
+  - Reference:
+      - reference/index.md
+      - Keyboard shortcuts: reference/keyboard-shortcuts.md
+      - The interface: reference/interface.md
+      - Commands: reference/commands.md
+      - Settings: reference/settings.md
+      - Search syntax: reference/search-syntax.md
+      - Markdown support: reference/markdown.md
+      - Files and folders: reference/files.md
+  - Explanation:
+      - explanation/index.md
+      - Plain files: explanation/plain-files.md
+      - Why labels use IDs: explanation/labels.md
+      - Privacy and security: explanation/privacy.md
+
+validation:
+  anchors: warn

@@ -1,7 +1,5 @@
 ---
 title: Search and navigate
-parent: How-to guides
-nav_order: 10
 ---
 
 # Search and navigate

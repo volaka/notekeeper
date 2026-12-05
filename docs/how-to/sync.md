@@ -1,7 +1,5 @@
 ---
 title: Sync or edit in other apps
-parent: How-to guides
-nav_order: 13
 ---
 
 # Sync, or edit notes in other apps

@@ -1,7 +1,5 @@
 ---
 title: Track tasks
-parent: How-to guides
-nav_order: 9
 ---
 
 # Track tasks

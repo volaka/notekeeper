@@ -1,7 +1,5 @@
 ---
 title: Fix common problems
-parent: How-to guides
-nav_order: 14
 ---
 
 # Fix common problems
@@ -14,7 +12,7 @@ This happens to a copy downloaded in a browser, because the app is not notarized
 
 Homebrew does not put it there by itself. Start it with the `notekeeper` command, or [link it into Applications](install.md#install-with-homebrew). If a copy is already there, move it to the Trash before linking. Spotlight may not list a linked app.
 
-## "The folder … no longer exists"
+## "The folder … no longer exists" { #the-folder--no-longer-exists }
 
 The notes folder was moved, renamed or is on a drive that is not connected. Reconnect it and restart, or click **Choose notes folder**.
 

@@ -1,7 +1,5 @@
 ---
 title: Settings
-parent: Reference
-nav_order: 4
 ---
 
 # Settings
