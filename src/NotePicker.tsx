@@ -19,7 +19,9 @@ export default function NotePicker({
   onHover: (i: number) => void;
 }) {
   const active = useRef<HTMLDivElement>(null);
-  useEffect(() => active.current?.scrollIntoView({ block: "nearest" }), [index]);
+  useEffect(() => {
+    active.current?.scrollIntoView({ block: "nearest" }); // no return: newer Chromium gives a promise, React would call it as cleanup
+  }, [index]);
   // keep the popup inside the window
   const left = Math.min(x, window.innerWidth - 340);
   const flip = y + 280 > window.innerHeight;

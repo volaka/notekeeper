@@ -37,7 +37,9 @@ export default function QuickSwitcher({
   const at = Math.min(index, Math.max(0, items.length - 1));
 
   useEffect(() => setIndex(0), [query]);
-  useEffect(() => activeEl.current?.scrollIntoView({ block: "nearest" }), [at]);
+  useEffect(() => {
+    activeEl.current?.scrollIntoView({ block: "nearest" }); // no return: newer Chromium gives a promise, React would call it as cleanup
+  }, [at]);
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Escape") onClose();

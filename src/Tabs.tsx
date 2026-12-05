@@ -15,7 +15,9 @@ export default function Tabs({
   onClose: (path: string) => void;
 }) {
   const activeEl = useRef<HTMLDivElement>(null);
-  useEffect(() => activeEl.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), [active, tabs.length]);
+  useEffect(() => {
+    activeEl.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); // no return: newer Chromium gives a promise, React would call it as cleanup
+  }, [active, tabs.length]);
   if (tabs.length === 0) return null;
   return (
     <div className="tabbar">
