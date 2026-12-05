@@ -11,6 +11,11 @@ pnpm-debug.log*
 .eslintcache
 coverage/
 
+# End-to-end tests
+dist-e2e/
+test-results/
+playwright-report/
+
 # Vite
 vite.config.ts.timestamp-*
 .vite/

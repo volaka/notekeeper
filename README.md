@@ -70,7 +70,16 @@ npm run tauri build   # build a release bundle
 
 ## Continuous integration
 
-Every push to `main` and every pull request runs the tests, the type check, the web build and `cargo check` (see `.github/workflows/ci.yml`).
+Every push to `main` and every pull request runs the tests, the type check, the web build, the end-to-end tests and `cargo check` (see `.github/workflows/ci.yml`).
+
+### End-to-end tests
+
+```sh
+npx playwright install webkit   # once
+npm run test:e2e
+```
+
+They drive the web app in WebKit, the engine the macOS app uses, with the Tauri side replaced by an in-memory disk (`e2e/tauri-mock.ts`). They don't exercise the Rust code, the real file system or the macOS window. A test fails on any uncaught page error, or when the app calls a Tauri command the mock doesn't implement.
 
 ## Releasing
 
