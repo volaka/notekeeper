@@ -68,6 +68,10 @@ npm test              # Vitest unit tests
 npm run tauri build   # build a release bundle
 ```
 
+## Continuous integration
+
+Every push to `main` and every pull request runs the tests, the type check, the web build and `cargo check` (see `.github/workflows/ci.yml`).
+
 ## Releasing
 
 1. Set the new version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, refresh the lock files, and commit.

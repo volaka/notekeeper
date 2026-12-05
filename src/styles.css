@@ -316,6 +316,20 @@ body { background: var(--bg); color: var(--text); }
   --indigo: #2f6b4f; --indigo-rgb: 47, 107, 79; --olive: #85582a; --olive-rgb: 133, 88, 42;
 }
 
+/* ---- error screen ---- */
+.crash { height: 100%; overflow-y: auto; max-width: 640px; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; gap: 12px; }
+.crash h1, .crash p { margin: 0; }
+.crash > * { flex-shrink: 0; }
+.crash .warn { color: #e0b46a; font-weight: 600; }
+:root[data-theme="light"] .crash .warn { color: #7a5200; }
+.crash pre, .crash textarea { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font: 13px ui-monospace, monospace; }
+.crash pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.crash textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.crash-note { display: flex; flex-direction: column; gap: 6px; }
+.crash-note-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.crash button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; font: inherit; padding: 6px 12px; cursor: pointer; flex-shrink: 0; }
+.crash button.primary { align-self: flex-start; background: var(--indigo); border-color: var(--indigo); color: #fff; }
+
 /* ---- settings window ---- */
 .modal.settings { width: 560px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); overflow-y: auto; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }

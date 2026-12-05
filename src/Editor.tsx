@@ -45,6 +45,7 @@ import { isAttachmentHref, isPdfHref } from "./lib/attachmentNames";
 import { deleteAttachment, saveAttachment } from "./lib/attachments";
 import type { NoteNode } from "./lib/labels";
 import { diskState, EXTERNAL_CHANGE_EVENT } from "./lib/externalChanges";
+import { holdUnsaved, releaseUnsaved } from "./lib/unsaved";
 
 const POLL_MS = 2000;
 
@@ -174,6 +175,7 @@ export default function Editor(props: Props) {
       await writeNote(path, { frontmatter, body: bodyRef.current });
       knownMtime.current = await mtimeOf(path);
       setStatus(dirty.current ? "saving" : "saved");
+      if (!dirty.current) releaseUnsaved(path);
       const now = JSON.stringify(labelsRef.current);
       if (now !== persistedLabels.current) {
         persistedLabels.current = now;
@@ -194,6 +196,7 @@ export default function Editor(props: Props) {
 
   function scheduleSave() {
     dirty.current = true;
+    holdUnsaved(path, bodyRef.current);
     setStatus("saving");
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void saveRef.current(), cb.current.autosaveMs);
@@ -338,7 +341,7 @@ export default function Editor(props: Props) {
       // A click or cursor move can still change the document, when a plugin adds to it (the trailing paragraph,
       // a shortened link). That alone must not rewrite the file; it is saved along with the next real edit.
       if (!transaction.docChanged) {
-        if (dirty.current) bodyRef.current = e.getMarkdown(); // a save is already waiting: let it have the latest
+        if (dirty.current) holdUnsaved(path, (bodyRef.current = e.getMarkdown())); // a save is already waiting: let it have the latest
         return;
       }
       bodyRef.current = e.getMarkdown();
@@ -462,6 +465,7 @@ export default function Editor(props: Props) {
   async function keepMine() {
     knownMtime.current = await mtimeOf(path); // null when the file was deleted: saving recreates it
     dirty.current = true; // also when nothing was edited but the user wants the deleted note back
+    holdUnsaved(path, bodyRef.current);
     conflictRef.current = false;
     setConflict(false);
     setGone(false);
@@ -470,6 +474,7 @@ export default function Editor(props: Props) {
 
   function useDisk() {
     dirty.current = false;
+    releaseUnsaved(path); // the user chose to drop their version
     conflictRef.current = false;
     if (timer.current) window.clearTimeout(timer.current);
     setConflict(false);
@@ -806,6 +811,7 @@ export default function Editor(props: Props) {
           <button
             onClick={() => {
               dirty.current = false;
+              releaseUnsaved(path);
               cb.current.onGone();
             }}
           >

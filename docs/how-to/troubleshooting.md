@@ -34,6 +34,10 @@ Check that the file exists. Local image paths must be relative to the note's fol
 
 Renames made outside Notekeeper, and restoring from the trash, do not repair links. Edit the link, or use [unlinked mentions](links.md#turn-mentions-into-links) to relink.
 
+## "Something went wrong"
+
+Notekeeper hit an error while drawing the window. Pending edits are saved if possible. If some text could not be saved, the screen shows it with a **Copy text** button: copy it somewhere safe first, then click **Reload**. Please [report the error](#report-a-bug) with the message shown.
+
 ## "Save failed"
 
 Check that the disk has space and that you can write to the folder. Keep the note open; copy your text elsewhere if the problem persists.
