@@ -6,9 +6,36 @@ nav_order: 1
 
 # Install Notekeeper
 
-There is no prebuilt download yet. You build the app once from source.
+On a Mac, install with [Homebrew](https://brew.sh). To change the code, or to use another system, [build from source](#build-from-source).
 
-## Requirements
+## Install with Homebrew
+
+```sh
+brew install volaka/tap/notekeeper
+notekeeper
+```
+
+This downloads a prebuilt app that runs on Apple silicon and Intel Macs. The `notekeeper` command opens it.
+
+To also have it in Applications, remove any copy you put there by hand, then link it:
+
+```sh
+ln -s "$(brew --prefix notekeeper)/Notekeeper.app" /Applications/Notekeeper.app
+```
+
+{: .note }
+The app is not notarized by Apple. Installed with Homebrew it opens normally, but a copy downloaded from the releases page in a browser is blocked by macOS until you allow it in **System Settings → Privacy & Security**.
+
+Update with:
+
+```sh
+brew update
+brew upgrade notekeeper
+```
+
+## Build from source
+
+### Requirements
 
 - [Node.js](https://nodejs.org) 22.12 or newer
 - A [Rust toolchain](https://rustup.rs)
@@ -17,7 +44,7 @@ There is no prebuilt download yet. You build the app once from source.
 
 If you use [mise](https://mise.jdx.dev), the repository's `mise.toml` pins the Node and Rust versions; run `mise install` inside the folder.
 
-## Build
+### Build
 
 ```sh
 git clone https://github.com/volaka/notekeeper.git
@@ -28,11 +55,11 @@ npm run tauri build
 
 The first build takes a while because Rust dependencies are compiled.
 
-## Install the result
+### Install the result
 
 The bundles are written under `src-tauri/target/release/bundle/`. On macOS, copy `Notekeeper.app` from the `macos` folder into **Applications**, or open the disk image in the `dmg` folder.
 
-## Try it without installing
+### Try it without installing
 
 ```sh
 npm run tauri dev
@@ -45,7 +72,7 @@ Click **Choose notes folder** and select an empty folder or one that already hol
 {: .note }
 If your existing notes have labels written in their headers, Notekeeper offers to convert them. See [Use labels](labels.md#opening-a-folder-that-already-has-labels).
 
-## Update
+## Update a source build
 
 ```sh
 git pull
@@ -57,4 +84,4 @@ Replace the old app with the new one. Your notes and settings are stored outside
 
 ## Uninstall
 
-Delete the app. To remove its settings too, delete `~/.config/notekeeper`. Your notes folder is not touched; `labels.json`, `.trash` and `.history` inside it were created by Notekeeper (see [Files and folders](../reference/files.md)).
+With Homebrew, run `brew uninstall notekeeper` and delete the link in Applications if you made one. Otherwise delete the app. To remove its settings too, delete `~/.config/notekeeper`. Your notes folder is not touched; `labels.json`, `.trash` and `.history` inside it were created by Notekeeper (see [Files and folders](../reference/files.md)).

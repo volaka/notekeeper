@@ -4,6 +4,15 @@ A desktop markdown note-taking app built with [Tauri 2](https://tauri.app), Reac
 
 **User documentation:** <https://volaka.github.io/notekeeper/> (source in [`docs/`](docs/index.md))
 
+## Install
+
+On macOS, with [Homebrew](https://brew.sh):
+
+```sh
+brew install volaka/tap/notekeeper
+notekeeper
+```
+
 ## Features
 
 - WYSIWYG markdown editor with tables, task lists and images, plus a raw markdown toggle (Cmd/Ctrl+/)
@@ -58,6 +67,12 @@ npm run build         # type-check and build the frontend
 npm test              # Vitest unit tests
 npm run tauri build   # build a release bundle
 ```
+
+## Releasing
+
+1. Set the new version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, refresh the lock files, and commit.
+2. Push a matching tag (`git tag -a v0.2.0 -m "Notekeeper 0.2.0" && git push origin v0.2.0`). The Release workflow builds and publishes the app.
+3. When it has finished, run `scripts/update-tap.sh 0.2.0`, then commit and push `homebrew-tap`.
 
 ## Project layout
 
