@@ -95,6 +95,8 @@ body { background: var(--bg); color: var(--text); }
 }
 .sidebar-head { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
 .head-actions { display: flex; gap: 6px; }
+.head-actions button { white-space: nowrap; min-width: 0; }
+.sidebar-head .head-actions button.head-narrow { flex: 0 0 28px; }
 .root-name { font-weight: 600; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-head button {
   flex: 1; height: 28px; border: 0; border-radius: 6px; cursor: pointer;
@@ -433,7 +435,6 @@ body { background: var(--bg); color: var(--text); }
 .set-input:focus, .tpl-name:focus { border-color: var(--indigo); }
 .tpl-name { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font: inherit; font-size: 14px; outline: none; }
 .modal-list button.tpl-active { background: var(--panel-2); }
-.head-actions { flex-wrap: wrap; }
 /* tasks view */
 .modal.tasks-modal { width: 640px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); }
 .tasks-controls { display: flex; gap: 16px; align-items: center; font-size: 13px; color: var(--muted); }

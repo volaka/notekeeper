@@ -356,9 +356,11 @@ export default function Sidebar(p: Props) {
         <div className="head-actions">
           <button onClick={() => p.onNewNote(p.rootPath)} title="New note">＋ Note</button>
           <button onClick={() => p.onNewFolder(p.rootPath)} title="New folder">＋ Folder</button>
+        </div>
+        <div className="head-actions">
           <button onClick={() => p.onNewFromTemplate(p.rootPath)} title="New from template (⇧⌘N)">Template</button>
           <button onClick={p.onOpenDaily} title="Open today's daily note (⌘D)">Today</button>
-          <button onClick={(e) => p.onPickDaily(e.currentTarget.getBoundingClientRect())} title="Daily note for another date" aria-label="Pick a date">▾</button>
+          <button onClick={(e) => p.onPickDaily(e.currentTarget.getBoundingClientRect())} title="Daily note for another date" aria-label="Pick a date" className="head-narrow">▾</button>
         </div>
       </div>
 
